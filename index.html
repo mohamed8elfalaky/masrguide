@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MasrGuide | Smart Tourism Platform for Egypt — مصر جايد</title>
+<meta name="description" content="MasrGuide | Smart Tourism Platform for Egypt: دليلك الشامل للسياحة في مصر. أماكن حقيقية، صور وطرق وصول، أسعار تذاكر، خدمات قريبة، ومخطط رحلات ذكي. بالعربية والإنجليزية.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=1">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js?v=1"></script>
+<script src="data.js?v=1"></script>
+<script src="services.js?v=1"></script>
+</head>
+<body>
+
+<!-- ===== شاشة اختيار اللغة (أول شاشة) ===== -->
+<section id="lang-screen" class="lang-screen hidden">
+  <div class="lang-card">
+    <div class="lang-logo">🇪🇬</div>
+    <h1>MasrGuide</h1>
+    <p class="lang-sub">مصر جايد &nbsp;•&nbsp; Smart Tourism Platform for Egypt</p>
+    <p class="lang-q" data-i18n="chooseLang">اختر لغتك / Choose your language</p>
+    <div class="lang-btns">
+      <button class="lang-btn" onclick="MG.setLang('ar')">
+        <span class="lang-flag">🇪🇬</span>
+        <span class="lang-name">العربية</span>
+        <span class="lang-note">واجهة عربية RTL</span>
+      </button>
+      <button class="lang-btn" onclick="MG.setLang('en')">
+        <span class="lang-flag">🌍</span>
+        <span class="lang-name">English</span>
+        <span class="lang-note">English interface</span>
+      </button>
+    </div>
+    <p class="lang-foot" data-i18n="langFoot">يمكنك تغيير اللغة في أي وقت من أعلى الصفحة</p>
+  </div>
+</section>
+
+<!-- ===== التطبيق ===== -->
+<div id="app" class="hidden">
+  <header class="topbar">
+    <a class="brand" href="#/home">
+      <span class="brand-emoji">🇪🇬</span>
+      <span class="brand-text"><b>MasrGuide</b><small data-i18n="tagline">Smart Tourism Platform for Egypt</small></span>
+    </a>
+    <nav class="topnav">
+      <a href="#/home" data-nav="home" data-i18n="navHome">الرئيسية</a>
+      <a href="#/planner" data-nav="planner" data-i18n="navPlanner">مخطط الرحلات</a>
+      <a href="#/favorites" data-nav="favorites" data-i18n="navFav">المفضلة ♥</a>
+      <a href="#/admin" data-nav="admin" data-i18n="navAdmin">لوحة الإدارة</a>
+    </nav>
+    <div class="top-actions">
+      <button class="lang-toggle" onclick="MG.showLangScreen()" title="Language / اللغة">🌐 <span id="lang-label">العربية</span></button>
+      <button class="menu-btn" onclick="MG.toggleMenu()" aria-label="menu">☰</button>
+    </div>
+  </header>
+  <nav id="mobile-nav" class="mobile-nav hidden">
+    <a href="#/home" data-i18n="navHome">الرئيسية</a>
+    <a href="#/planner" data-i18n="navPlanner">مخطط الرحلات</a>
+    <a href="#/favorites" data-i18n="navFav">المفضلة ♥</a>
+    <a href="#/admin" data-i18n="navAdmin">لوحة الإدارة</a>
+  </nav>
+
+  <main id="view"></main>
+
+  <footer class="footer">
+    <p><b>MasrGuide — مصر جايد</b> • <span data-i18n="footNote">دليلك للسياحة في مصر — الأسعار تقريبية (2026)، تأكد قبل الزيارة.</span></p>
+    <p class="foot-small">30 <span data-i18n="footPlaces">مكاناً حقيقياً</span> • 6 <span data-i18n="footCats">أقسام سياحية</span> • <span data-i18n="footLang">عربي / English</span></p>
+  </footer>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="app.js?v=1"></script>
+</body>
+</html>

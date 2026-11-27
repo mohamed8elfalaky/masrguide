@@ -1,7 +1,10 @@
-/* MasrGuide | Smart Tourism Platform for Egypt — app logic
-   Firebase: optional. If firebase-config.js holds a real config, places sync
-   with Firestore collection "places"; otherwise everything runs on the
-   built-in seed data + localStorage (works fully offline). */
+/* MasrGuide v2 | Smart Tourism Platform for Egypt — public site
+   Data: Firestore (mg_*) first, bundled data-v2.js fallback (never blocks).
+   Photos: verified Wikimedia photos (photos[]); author/license are stored
+   in the data but are NEVER rendered on cards or galleries — attribution
+   lives only on the Photo Credits page (#/credits).
+   No admin dashboard here. Admin site is separate:
+   https://mohamed8elfalaky.github.io/masrguide-admin/ */
 window.MG = (function(){
 "use strict";
 const $ = s => document.querySelector(s);
@@ -10,210 +13,435 @@ const LS = {
   set(k, v){ try{ localStorage.setItem("mg_"+k, JSON.stringify(v)); }catch(e){} }
 };
 const esc = s => String(s==null?"":s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ADMIN_URL = (window.MG_ADMIN_URL || "https://mohamed8elfalaky.github.io/masrguide-admin/");
+
+/* ---------- extra UI strings not in i18n-v2.js (credits page, paywall) ---------- */
+const EXTRA_I18N = {
+  photoCredits:{ar:"حقوق الصور",en:"Photo credits",fr:"Crédits photos",de:"Bildnachweise",es:"Créditos de fotos",it:"Crediti fotografici",ru:"Авторство фото",zh:"图片来源",ja:"写真クレジット",tr:"Fotoğraf kredileri",pt:"Créditos das fotos"},
+  creditsTitle:{ar:"حقوق الصور — إسناد المصورين",en:"Photo credits — photographer attribution",fr:"Crédits photos — attribution des photographes",de:"Bildnachweise — Nennung der Fotografen",es:"Créditos de fotos — atribución a los fotógrafos",it:"Crediti fotografici — attribuzione ai fotografi",ru:"Авторство фото — указание авторов",zh:"图片来源 — 摄影师署名",ja:"写真クレジット — 摄影者への帰属表示",tr:"Fotoğraf kredileri — fotoğrafçı atıfları",pt:"Créditos das fotos — atribuição aos fotógrafos"},
+  creditsIntro:{ar:"الصور التالية مرخّصة برخص تتطلب الإسناد (CC-BY / CC-BY-SA)، ونذكر هنا المصوّر والمصدر والترخيص ورابط الصورة الأصلية. الصور برخص CC0 أو الملكية العامة لا تتطلب إسناداً ولا تظهر في هذه القائمة.",en:"The photos below are licensed under licences that require attribution (CC-BY / CC-BY-SA). We list the photographer, source, licence and a link to the original image. Photos under CC0 or Public Domain need no attribution and are not listed here.",fr:"Les photos ci-dessous sont sous des licences exigeant une attribution (CC-BY / CC-BY-SA). Nous indiquons le photographe, la source, la licence et un lien vers l'image originale. Les photos CC0 ou domaine public ne nécessitent pas d'attribution et ne figurent pas ici.",de:"Die folgenden Fotos stehen unter Lizenzen, die eine Namensnennung erfordern (CC-BY / CC-BY-SA). Wir nennen Fotograf, Quelle, Lizenz und einen Link zum Originalbild. Fotos unter CC0 oder Public Domain benötigen keine Nennung und sind hier nicht aufgeführt.",es:"Las fotos siguientes tienen licencias que exigen atribución (CC-BY / CC-BY-SA). Indicamos el fotógrafo, la fuente, la licencia y un enlace a la imagen original. Las fotos CC0 o de dominio público no requieren atribución y no aparecen aquí.",it:"Le foto seguenti sono sotto licenze che richiedono attribuzione (CC-BY / CC-BY-SA). Indichiamo il fotografo, la fonte, la licenza e un collegamento all'immagine originale. Le foto CC0 o di pubblico dominio non richiedono attribuzione e non sono elencate qui.",ru:"Фотографии ниже распространяются по лицензиям, требующим указания авторства (CC-BY / CC-BY-SA). Мы указываем фотографа, источник, лицензию и ссылку на оригинальное изображение. Фото CC0 или общественного достояния не требуют указания авторства и здесь не перечислены.",zh:"以下照片采用需要署名的许可协议（CC-BY / CC-BY-SA）。我们列出摄影师、来源、许可协议及原图链接。CC0 或公有领域照片无需署名，不在此列出。",ja:"以下の写真は、帰属表示が必要なライセンス（CC-BY / CC-BY-SA）の下で提供されています。撮影者、出典、ライセンス、原画像へのリンクを記載しています。CC0またはパブリックドメインの写真は帰属表示が不要のため、ここには掲載していません。",tr:"Aşağıdaki fotoğraflar atıf gerektiren lisanslar (CC-BY / CC-BY-SA) altındadır. Fotoğrafçıyı, kaynağı, lisansı ve orijinal görselin bağlantısını listeliyoruz. CC0 veya kamu malı fotoğraflar atıf gerektirmez ve burada listelenmez.",pt:"As fotos abaixo estão sob licenças que exigem atribuição (CC-BY / CC-BY-SA). Listamos o fotógrafo, a fonte, a licença e um link para a imagem original. Fotos CC0 ou de domínio público não exigem atribuição e não aparecem aqui."},
+  creditsNone:{ar:"لا توجد حالياً صور تتطلب إسناداً.",en:"There are currently no photos that require attribution.",fr:"Aucune photo ne nécessite actuellement d'attribution.",de:"Derzeit gibt es keine Fotos, die eine Namensnennung erfordern.",es:"Actualmente no hay fotos que requieran atribución.",it:"Al momento non ci sono foto che richiedono attribuzione.",ru:"Сейчас нет фотографий, требующих указания авторства.",zh:"目前没有需要署名的照片。",ja:"現在、帰属表示が必要な写真はありません。",tr:"Şu anda atıf gerektiren fotoğraf yok.",pt:"Atualmente não há fotos que exijam atribuição."},
+  creditsPhotographer:{ar:"المصوّر",en:"Photographer",fr:"Photographe",de:"Fotograf",es:"Fotógrafo",it:"Fotografo",ru:"Фотограф",zh:"摄影师",ja:"撮影者",tr:"Fotoğrafçı",pt:"Fotógrafo"},
+  creditsLicense:{ar:"الترخيص",en:"License",fr:"Licence",de:"Lizenz",es:"Licencia",it:"Licenza",ru:"Лицензия",zh:"许可协议",ja:"ライセンス",tr:"Lisans",pt:"Licença"},
+  creditsSource:{ar:"المصدر",en:"Source",fr:"Source",de:"Quelle",es:"Fuente",it:"Fonte",ru:"Источник",zh:"来源",ja:"出典",tr:"Kaynak",pt:"Fonte"},
+  creditsOriginal:{ar:"الصورة الأصلية",en:"Original image",fr:"Image originale",de:"Originalbild",es:"Imagen original",it:"Immagine originale",ru:"Оригинальное изображение",zh:"原图",ja:"原画像",tr:"Orijinal görsel",pt:"Imagem original"},
+  creditsPlace:{ar:"المكان",en:"Place",fr:"Lieu",de:"Ort",es:"Lugar",it:"Luogo",ru:"Место",zh:"地点",ja:"場所",tr:"Yer",pt:"Local"},
+  paywallTitle:{ar:"خطط الاشتراك",en:"Subscription plans",fr:"Formules d'abonnement",de:"Abonnement-Pläne",es:"Planes de suscripción",it:"Piani di abbonamento",ru:"Планы подписки",zh:"订阅套餐",ja:"サブスクリプションプラン",tr:"Abonelik planları",pt:"Planos de assinatura"},
+  paywallText:{ar:"بعض المحتوى المميز يتطلب اشتراكاً. اختر الخطة المناسبة لك.",en:"Some premium content requires a subscription. Choose the plan that suits you.",fr:"Certains contenus premium nécessitent un abonnement. Choisissez la formule qui vous convient.",de:"Einige Premium-Inhalte erfordern ein Abonnement. Wählen Sie den passenden Tarif.",es:"Algunos contenidos premium requieren suscripción. Elija el plan adecuado.",it:"Alcuni contenuti premium richiedono un abbonamento. Scegli il piano adatto a te.",ru:"Некоторый премиальный контент требует подписки. Выберите подходящий план.",zh:"部分高级内容需要订阅。请选择适合您的套餐。",ja:"一部のプレミアムコンテンツにはサブスクリプションが必要です。あなたに合ったプランをお選びください。",tr:"Bazı premium içerikler abonelik gerektirir. Size uygun planı seçin.",pt:"Alguns conteúdos premium exigem assinatura. Escolha o plano ideal para você."},
+  plansTitle:{ar:"الخطط المتاحة",en:"Available plans",fr:"Formules disponibles",de:"Verfügbare Pläne",es:"Planes disponibles",it:"Piani disponibili",ru:"Доступные планы",zh:"可用套餐",ja:"利用可能なプラン",tr:"Mevcut planlar",pt:"Planos disponíveis"},
+  subscribe:{ar:"اشترك",en:"Subscribe",fr:"S'abonner",de:"Abonnieren",es:"Suscribirse",it:"Iscriviti",ru:"Подписаться",zh:"订阅",ja:"登録する",tr:"Abone ol",pt:"Assinar"},
+  viewAll:{ar:"عرض الكل",en:"View all",fr:"Tout voir",de:"Alle ansehen",es:"Ver todo",it:"Vedi tutto",ru:"Показать все",zh:"查看全部",ja:"すべて見る",tr:"Tümünü gör",pt:"Ver tudo"},
+  galleryTitle:{ar:"صور المكان",en:"Place photos",fr:"Photos du lieu",de:"Fotos des Ortes",es:"Fotos del lugar",it:"Foto del luogo",ru:"Фото места",zh:"地点照片",ja:"場所の写真",tr:"Yer fotoğrafları",pt:"Fotos do local"},
+  adSponsoredBy:{ar:"برعاية",en:"Sponsored by",fr:"Sponsorisé par",de:"Gesponsert von",es:"Patrocinado por",it:"Sponsorizzato da",ru:"При поддержке",zh:"赞助方",ja:"提供",tr:"Sponsor",pt:"Patrocinado por"},
+  openInMaps:{ar:"افتح في الخرائط",en:"Open in Maps",fr:"Ouvrir dans Maps",de:"In Maps öffnen",es:"Abrir en Maps",it:"Apri in Maps",ru:"Открыть в Картах",zh:"在地图中打开",ja:"地図で開く",tr:"Haritalar'da aç",pt:"Abrir no Maps"}
+};
 
 /* ---------- i18n ---------- */
-const I18N = {
-  chooseLang:{ar:"اختر لغتك / Choose your language",en:"Choose your language / اختر لغتك"},
-  langFoot:{ar:"يمكنك تغيير اللغة في أي وقت من أعلى الصفحة",en:"You can change the language anytime from the top of the page"},
-  tagline:{ar:"Smart Tourism Platform for Egypt",en:"Smart Tourism Platform for Egypt"},
-  navHome:{ar:"الرئيسية",en:"Home"}, navPlanner:{ar:"مخطط الرحلات",en:"Trip Planner"},
-  navFav:{ar:"المفضلة ♥",en:"Favorites ♥"}, navAdmin:{ar:"لوحة الإدارة",en:"Admin"},
-  footNote:{ar:"دليلك للسياحة في مصر — الأسعار تقريبية (2026)، تأكد قبل الزيارة.",en:"Your guide to tourism in Egypt — prices are approximate (2026), please confirm before visiting."},
-  footPlaces:{ar:"مكاناً حقيقياً",en:"real places"}, footCats:{ar:"أقسام سياحية",en:"tourism categories"}, footLang:{ar:"عربي / English",en:"Arabic / English"},
-  heroTitle:{ar:"اكتشف <span>مصر</span> كما لم ترها من قبل",en:"Discover <span>Egypt</span> like never before"},
-  heroSub:{ar:"أماكن حقيقية، أسعار تذاكر، طرق وصول، خدمات قريبة، ومخطط رحلات ذكي — كل مصر في تطبيق واحد.",en:"Real places, ticket prices, routes, nearby services and a smart trip planner — all of Egypt in one app."},
-  searchPh:{ar:"ابحث عن مكان… (مثال: الأهرامات، دهب، سيوة)",en:"Search a place… (e.g. Pyramids, Dahab, Siwa)"},
-  search:{ar:"بحث",en:"Search"},
-  categories:{ar:"أقسام السياحة",en:"Tourism Categories"},
-  featured:{ar:"أماكن مميزة",en:"Featured Places"},
-  places:{ar:"مكان",en:"places"},
-  sort:{ar:"ترتيب حسب",en:"Sort by"}, byRating:{ar:"الأعلى تقييماً",en:"Highest rated"},
-  byPriceAsc:{ar:"الأقل سعراً للتذكرة",en:"Lowest ticket price"}, byPriceDesc:{ar:"الأعلى سعراً للتذكرة",en:"Highest ticket price"},
-  byName:{ar:"الاسم (أ – ي)",en:"Name (A – Z)"},
-  filterCity:{ar:"كل المحافظات / المدن",en:"All cities"}, filterGov:{ar:"الموقع",en:"Location"},
-  noResults:{ar:"لا توجد نتائج مطابقة — جرّب كلمة أخرى.",en:"No matching results — try another word."},
-  details:{ar:"التفاصيل",en:"Details"}, addTrip:{ar:"أضف للرحلة",en:"Add to trip"},
-  bookTicket:{ar:"احجز تذكرة",en:"Book ticket"}, booked:{ar:"تم تسجيل طلب حجز التذكرة! ستظهر العمولة في لوحة الإدارة.",en:"Ticket booking recorded! Its commission shows in the admin dashboard."},
-  addedTrip:{ar:"تمت الإضافة إلى مخطط الرحلة",en:"Added to your trip plan"},
-  addedFav:{ar:"أُضيف إلى المفضلة",en:"Added to favorites"}, removedFav:{ar:"أُزيل من المفضلة",en:"Removed from favorites"},
-  hours:{ar:"مواعيد العمل",en:"Opening hours"}, tickets:{ar:"أسعار التذاكر",en:"Ticket prices"},
-  duration:{ar:"مدة الزيارة",en:"Visit duration"}, season:{ar:"أفضل وقت",en:"Best season"},
-  transport:{ar:"المواصلات",en:"Transport"}, routes:{ar:"طرق الوصول والتكلفة التقديرية",en:"How to get there & estimated cost"},
-  nearby:{ar:"خدمات قريبة (تربط تلقائياً)",en:"Nearby services (auto-linked)"},
-  restaurants:{ar:"مطاعم",en:"Restaurants"}, markets:{ar:"سوبر ماركت",en:"Supermarkets"}, pharmacies:{ar:"صيدليات",en:"Pharmacies"},
-  free:{ar:"دخول مجاني",en:"Free entry"}, eg:{ar:"مصري",en:"Egyptian"}, foreign:{ar:"أجنبي",en:"Foreigner"},
-  student:{ar:"طالب",en:"Student"}, child:{ar:"طفل",en:"Child"}, adult:{ar:"بالغ",en:"Adult"},
-  rateIt:{ar:"قيّم هذا المكان",en:"Rate this place"}, yourComment:{ar:"اكتب رأيك…",en:"Write your review…"},
-  sendRating:{ar:"أرسل التقييم",en:"Submit rating"}, thanksRating:{ar:"شكراً! تم حفظ تقييمك.",en:"Thank you! Your rating was saved."},
-  similar:{ar:"أماكن مشابهة",en:"Similar places"}, mapLink:{ar:"عرض على خرائط جوجل",en:"View on Google Maps"},
-  plannerTitle:{ar:"مخطط الرحلات الذكي",en:"Smart Trip Planner"},
-  plannerSub:{ar:"اختر نوع الرحلة والأماكن، وسنرتّب لك الخطة تلقائياً حسب المدينة والوقت والمسافة، مع قائمة تجهيزات ذكية.",en:"Pick a trip type and places — we auto-organise the plan by city, time and distance, with a smart packing list."},
-  tripType:{ar:"نوع الرحلة",en:"Trip type"}, days:{ar:"عدد الأيام",en:"Days"}, travelers:{ar:"عدد المسافرين",en:"Travelers"},
-  visitorType:{ar:"نوع الزائر (لحساب التذاكر)",en:"Visitor type (for ticket total)"},
-  choosePlaces:{ar:"اختر الأماكن",en:"Choose places"}, genPlan:{ar:"أنشئ خطتي",en:"Build my plan"},
-  planReady:{ar:"خطتك جاهزة",en:"Your plan is ready"}, totalTickets:{ar:"إجمالي التذاكر",en:"Total tickets"},
-  packing:{ar:"قائمة التجهيزات الذكية",en:"Smart packing list"},
-  savePlan:{ar:"احفظ الخطة",en:"Save plan"}, planSaved:{ar:"تم حفظ الخطة",en:"Plan saved"},
-  savedPlans:{ar:"خططي المحفوظة",en:"My saved plans"}, noPlans:{ar:"لا توجد خطط محفوظة بعد.",en:"No saved plans yet."},
-  printPlan:{ar:"اطبع الخطة",en:"Print plan"},
-  favTitle:{ar:"أماكني المفضلة",en:"My favorite places"}, noFav:{ar:"لا توجد أماكن مفضلة بعد — اضغط ♥ على أي مكان.",en:"No favorites yet — tap ♥ on any place."},
-  adminTitle:{ar:"لوحة تحكم الإدارة",en:"Admin Dashboard"},
-  adminPass:{ar:"كلمة مرور الإدارة (للتجربة: admin123)",en:"Admin password (demo: admin123)"},
-  enter:{ar:"دخول",en:"Enter"}, wrongPass:{ar:"كلمة المرور غير صحيحة",en:"Wrong password"},
-  totalPlaces:{ar:"إجمالي الأماكن",en:"Total places"}, avgRating:{ar:"متوسط التقييم",en:"Average rating"},
-  totalReviews:{ar:"إجمالي التقييمات",en:"Total ratings"}, topCat:{ar:"أكثر قسم طلباً",en:"Most requested category"},
-  catDemand:{ar:"أكثر الأقسام طلباً (نقرات الزوار)",en:"Most requested categories (visitor clicks)"},
-  managePlaces:{ar:"إدارة الأماكن",en:"Manage places"}, addPlace:{ar:"إضافة مكان جديد",en:"Add new place"},
-  edit:{ar:"تعديل",en:"Edit"}, del:{ar:"حذف",en:"Delete"}, save:{ar:"حفظ",en:"Save"}, cancel:{ar:"إلغاء",en:"Cancel"},
-  placeNameAr:{ar:"الاسم (عربي)",en:"Name (Arabic)"}, placeNameEn:{ar:"الاسم (English)",en:"Name (English)"},
-  city:{ar:"المدينة",en:"City"}, category:{ar:"القسم",en:"Category"}, priceEg:{ar:"سعر التذكرة — مصري (ج.م)",en:"Ticket price — Egyptian (EGP)"},
-  featuredPaid:{ar:"مكان مميز / مدفوع ⭐",en:"Featured / paid place ⭐"},
-  confirmDel:{ar:"هل أنت متأكد من حذف هذا المكان؟",en:"Are you sure you want to delete this place?"},
-  placeSaved:{ar:"تم حفظ المكان",en:"Place saved"}, placeDeleted:{ar:"تم حذف المكان",en:"Place deleted"},
-  reviewsList:{ar:"متابعة التقييمات",en:"Ratings & reviews"}, noReviews:{ar:"لا توجد تقييمات بعد.",en:"No ratings yet."},
-  partners:{ar:"شراكات — هيئات سياحة وفنادق ووكالات سفر",en:"Partnerships — tourism authorities, hotels & travel agencies"},
-  addPartner:{ar:"إضافة شريك",en:"Add partner"}, partnerName:{ar:"اسم الشريك",en:"Partner name"},
-  revenue:{ar:"نموذج الربح",en:"Revenue model"},
-  revFeatured:{ar:"أماكن مميزة مدفوعة",en:"Paid featured listings"},
-  revCommission:{ar:"عمولة حجز التذاكر (10%)",en:"Ticket booking commission (10%)"},
-  revSubs:{ar:"اشتراكات مطاعم ومحلات على الخريطة",en:"Restaurant & shop map subscriptions"},
-  revPartners:{ar:"شراكات نشطة",en:"Active partnerships"},
-  bookings:{ar:"حجوزات تذاكر مسجلة",en:"Ticket bookings recorded"},
-  back:{ar:"← رجوع",en:"← Back"}, home:{ar:"الرئيسية",en:"Home"},
-  egp:{ar:"ج.م",en:"EGP"}, perPerson:{ar:"للشخص",en:"per person"},
-  day:{ar:"اليوم",en:"Day"}, freeDay:{ar:"يوم حر — استراحة أو نشاط اختياري",en:"Free day — rest or an optional activity"},
-  from:{ar:"من",en:"From"}, time:{ar:"الوقت",en:"Time"}, cost:{ar:"التكلفة",en:"Cost"},
-  desc:{ar:"الوصف",en:"Description"}, about:{ar:"عن المكان",en:"About the place"},
-  open24:{ar:"مفتوح",en:"Open"}, reviewsCount:{ar:"تقييم",en:"ratings"}
-};
+const I18N = window.MG_I18N || {};
+const LANGS = window.MG_LANGS || [{code:"ar",name:"العربية",native:"العربية",dir:"rtl"},{code:"en",name:"English",native:"English",dir:"ltr"}];
+const remoteI18n = {}; // lang -> {ui:{}, places:{id:{name,desc}}}
+function langDef(code){ return LANGS.find(l=>l.code===code) || LANGS[0]; }
+function t(k){
+  const s = settings.ui && settings.ui[k];
+  if(s && s[lang]) return s[lang];
+  if(remoteI18n[lang] && remoteI18n[lang].ui && remoteI18n[lang].ui[k]) return remoteI18n[lang].ui[k];
+  if(I18N[k] && I18N[k][lang]) return I18N[k][lang];
+  if(EXTRA_I18N[k] && EXTRA_I18N[k][lang]) return EXTRA_I18N[k][lang];
+  if(s && s.en) return s.en;
+  if(I18N[k] && I18N[k].en) return I18N[k].en;
+  if(EXTRA_I18N[k] && EXTRA_I18N[k].en) return EXTRA_I18N[k].en;
+  return k;
+}
+/* Localised object with English fallback: {ar,en,...} -> current lang or en. */
+function L(o){ return o ? (o[lang] || o.en || o.ar || "") : ""; }
+/* Place text with remote translation override, then English fallback. */
+function placeText(p, field){
+  const tr = remoteI18n[lang] && remoteI18n[lang].places && remoteI18n[lang].places[p.id];
+  if(tr && tr[field]) return tr[field];
+  return L(p[field]);
+}
 
 /* ---------- state ---------- */
 let lang = LS.get("lang", null);
 let places = [];
+let services = [];
+let categories = [];
+let tripTypes = [];
+let cityRoutes = {};
+let packing = {};
+let meta = { totalPlaces: 0, dataUpdated: "" };
+let ads = [];          // mg_ads + mg_sponsored merged
+let subPlans = [];     // mg_plans (paywall structure only)
 let favs = new Set(LS.get("favs", []));
-let ratings = LS.get("ratings", {});      // placeId -> [{stars, comment, at}]
-let catClicks = LS.get("catClicks", {});  // catId -> count
-let bookings = LS.get("bookings", []);    // {placeId, amount, at}
-let partners = LS.get("partners", null);
+let ratings = LS.get("ratings", {});      // placeId -> [{stars, comment, at, remote?}]
+let catClicks = LS.get("catClicks", {});
+let bookings = LS.get("bookings", []);
 let plans = LS.get("plans", []);
 let tripSel = new Set(LS.get("tripSel", []));
-let adminAuthed = false;
 let editingId = null;
+let _rate = 5;
+let _adSeen = new Set();
 
-function seedPlaces(){
-  const base = (window.MG_PLACES||[]).map(p=>({...p}));
-  const over = LS.get("placesOverride", null);
-  if(over){ // admin edits/deletes/adds stored locally
-    const map = {}; base.forEach(p=>map[p.id]=p);
-    over.forEach(p=>{ if(p._deleted){ delete map[p.id]; } else map[p.id]=p; });
-    return Object.values(map);
+/* ---------- settings (DB-driven; bundled defaults are seed only) ---------- */
+const DEFAULT_SETTINGS = {
+  siteName: "MasrGuide",
+  logo: "🇪🇬",
+  theme: { gold: "#c9a227", teal: "#0f766e" },
+  paymentMode: "free",
+  sections: { categories: true, featured: true, topRated: true, paywall: true },
+  ui: {}
+};
+let settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+function applySettings(){
+  const r = document.documentElement;
+  if(settings.theme){
+    if(settings.theme.gold) r.style.setProperty("--gold", settings.theme.gold);
+    if(settings.theme.teal) r.style.setProperty("--teal", settings.theme.teal);
   }
-  return base;
+  const bn = $("#brand-name"); if(bn) bn.textContent = settings.siteName || "MasrGuide";
+  const be = $("#brand-emoji"); if(be) be.textContent = settings.logo || "🇪🇬";
+  const fc = $("#foot-coverage");
+  if(fc){
+    const govCount = new Set(places.map(p=>L(p.gov))).size;
+    fc.textContent = (meta.totalPlaces || places.length) + " " + t("footPlaces")
+      + " • " + govCount + " " + t("governorate") + " • " + t("dataCoverage");
+  }
 }
-function savePlacesOverride(){
-  LS.set("placesOverride", places.map(p=>({...p})));
-  syncPlacesToFirebase();
+
+/* ---------- data ---------- */
+function seedData(){
+  places = (window.MG_PLACES_V2 || []).map(p=>({...p, photos: (p.photos||[]).slice(0,3)}));
+  services = (window.MG_SERVICES_V2 || []).map(s=>({...s}));
+  categories = (window.MG_CATEGORIES_V2 || []).map(c=>({...c}));
+  tripTypes = (window.MG_TRIP_TYPES_V2 || []).map(x=>({...x}));
+  cityRoutes = window.MG_CITY_ROUTES_V2 || {};
+  packing = window.MG_PACKING_V2 || {};
+  meta = window.MG_META_V2 || { totalPlaces: places.length, dataUpdated: "" };
 }
+
+/* ---------- Firebase (modular, dynamic import; never blocks the app) ---------- */
+let fdb = null, fmod = null;
+function dynImport(url){
+  try{
+    const f = new Function("u", "return import(u);");
+    return f(url);
+  }catch(e){ return Promise.reject(e); }
+}
+function withTimeout(promise, ms){
+  return Promise.race([promise, new Promise((_, rej)=>setTimeout(()=>rej(new Error("timeout")), ms))]);
+}
+async function initFirebase(){
+  try{
+    const cfg = window.MG_FIREBASE_CONFIG;
+    if(!cfg || !cfg.apiKey || String(cfg.apiKey).indexOf("PASTE")===0) return;
+    const appMod = await withTimeout(dynImport("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"), 8000);
+    const fsMod = await withTimeout(dynImport("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"), 8000);
+    const app = (appMod.getApps && appMod.getApps().length) ? appMod.getApp() : appMod.initializeApp(cfg);
+    fmod = fsMod;
+    fdb = fsMod.getFirestore(app);
+    await loadFromFirestore();
+  }catch(e){ fdb = null; fmod = null; /* offline / blocked: bundled data stays */ }
+}
+async function loadFromFirestore(){
+  if(!fdb || !fmod) return;
+  try{
+    const { collection, getDocs } = fmod;
+    const readCol = async (name)=>{
+      try{
+        const snap = await withTimeout(getDocs(collection(fdb, name)), 8000);
+        const out = []; snap.forEach(d=>out.push({ id: d.id, ...d.data() }));
+        return out;
+      }catch(e){ return null; }
+    };
+    const [rPlaces, rServices, rCats, rSettings, rTrans, rAds, rSpon, rPlans, rRatings] = await Promise.all([
+      readCol("mg_places"), readCol("mg_services"), readCol("mg_categories"),
+      readCol("mg_settings"), readCol("mg_translations"), readCol("mg_ads"),
+      readCol("mg_sponsored"), readCol("mg_plans"), readCol("mg_ratings")
+    ]);
+    if(rPlaces && rPlaces.length){
+      const byId = {}; places.forEach(p=>byId[p.id]=p);
+      rPlaces.forEach(rp=>{ if(byId[rp.id]) Object.assign(byId[rp.id], rp); else places.push(rp); });
+      meta.totalPlaces = places.length;
+    }
+    if(rServices && rServices.length) services = rServices;
+    if(rCats && rCats.length) categories = rCats;
+    if(rSettings){
+      const site = rSettings.find(s=>s.id==="site");
+      if(site) settings = Object.assign(JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), site);
+    }
+    if(rTrans){
+      rTrans.forEach(doc=>{
+        remoteI18n[doc.id] = { ui: doc.ui || {}, places: doc.places || {} };
+      });
+    }
+    const allAds = [];
+    (rAds||[]).forEach(a=>allAds.push({...a, _kind:"ad"}));
+    (rSpon||[]).forEach(a=>allAds.push({...a, _kind:"sponsored"}));
+    if(allAds.length) ads = allAds;
+    if(rPlans && rPlans.length) subPlans = rPlans;
+    if(rRatings && rRatings.length){
+      rRatings.forEach(r=>{
+        ratings[r.placeId] = ratings[r.placeId] || [];
+        if(!ratings[r.placeId].some(x=>x.remoteId===r.id))
+          ratings[r.placeId].push({ stars: r.stars, comment: r.comment || "", at: r.at || 0, remoteId: r.id });
+      });
+    }
+    applySettings();
+    render();
+  }catch(e){ /* keep bundled data */ }
+}
+async function fsAdd(colName, data){
+  if(!fdb || !fmod) return null;
+  try{
+    const { collection, addDoc } = fmod;
+    const ref = await addDoc(collection(fdb, colName), data);
+    return ref.id;
+  }catch(e){ return null; }
+}
+
+/* ---------- helpers ---------- */
 function getPlace(id){ return places.find(p=>p.id===id); }
-function catOf(id){ return (window.MG_CATEGORIES||[]).find(c=>c.id===id); }
-function L(o){ return o ? (o[lang] || o.ar || o.en || "") : ""; }
-function t(k){ return (I18N[k] && I18N[k][lang]) || k; }
-function stars(r){ const f=Math.round(r); return "★".repeat(f)+"☆".repeat(5-f); }
-function fmt(n){ return Number(n||0).toLocaleString(lang==="ar"?"ar-EG":"en-US"); }
-function priceLabel(p){
-  if(!p.priceEg && !p.priceForeign) return t("free");
-  return t("eg")+": "+fmt(p.priceEg)+" "+t("egp")+" • "+t("foreign")+": "+fmt(p.priceForeign)+" "+t("egp");
-}
+function catOf(id){ return categories.find(c=>c.id===id); }
+function stars(r){ const f=Math.round(r||0); return "★".repeat(Math.max(0,Math.min(5,f)))+"☆".repeat(5-Math.max(0,Math.min(5,f))); }
+function fmt(n){ try{ return Number(n||0).toLocaleString(lang==="ar"?"ar-EG":"en-US"); }catch(e){ return String(n||0); } }
 function avgRating(p){
   const rs = ratings[p.id]||[];
-  if(!rs.length) return p.rating;
-  const all = rs.map(r=>r.stars); all.push(p.rating*3); // seed weight
+  if(!rs.length) return (p.rating==null? null : p.rating);
+  const all = rs.map(r=>r.stars); if(p.rating!=null) all.push(p.rating*3);
   return Math.round((all.reduce((a,b)=>a+b,0)/all.length)*10)/10;
 }
-function totalReviews(p){ return p.reviews + (ratings[p.id]||[]).length; }
-function isFeatured(p){ return !!p.featured || (LS.get("featured",[]).includes(p.id)); }
+function totalReviews(p){ return (p.reviews||0) + (ratings[p.id]||[]).length; }
+function isFeatured(p){ return !!p.featured; }
 function servicesNear(p){
-  const list = (window.MG_SERVICES||[]).filter(s=>s.city===p.city.ar || s.city===p.city.en);
-  const byDist = list.slice().sort((a,b)=>parseInt(a.dist)-parseInt(b.dist));
-  return byDist;
+  const list = services.filter(s=>s.city===p.city.ar || s.city===p.city.en);
+  return list.slice().sort((a,b)=>parseInt(a.dist||"0")-parseInt(b.dist||"0"));
 }
 function routesFor(p){
-  const routes = window.MG_CITY_ROUTES||{};
-  return routes[p.city.ar] || routes[p.city.en] || routes["default"] || [];
+  return cityRoutes[p.city.ar] || cityRoutes[p.city.en] || cityRoutes["default"] || [];
 }
+function priceLabel(p){
+  const eg = p.priceEg, fo = p.priceForeign;
+  if(eg==null && fo==null) return t("notAvailable");
+  if(!eg && !fo) return t("free");
+  const parts = [];
+  if(eg!=null) parts.push(t("eg")+": "+fmt(eg)+" "+t("egp"));
+  if(fo!=null) parts.push(t("foreign")+": "+fmt(fo)+" "+t("egp"));
+  return parts.join(" • ");
+}
+function priceCell(v){
+  if(v==null) return t("notAvailable");
+  if(v===0) return t("free");
+  return fmt(v)+" "+t("egp");
+}
+function effPrice(p){ return p.priceForeign!=null ? p.priceForeign : p.priceEg; }
+function textOrNA(v){ return (v==null || String(v).trim()==="") ? t("notAvailable") : esc(v); }
+function toast(msg){
+  const el = $("#toast"); if(!el) return;
+  el.textContent = msg; el.classList.remove("hidden");
+  clearTimeout(toast._t); toast._t = setTimeout(()=>el.classList.add("hidden"), 2600);
+}
+function mapsUrl(p){
+  if(p.lat!=null && p.lng!=null) return "https://www.google.com/maps/search/?api=1&query="+p.lat+","+p.lng;
+  return "https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(placeText(p,"name")+" "+L(p.city));
+}
+
+/* ---------- photos ---------- */
+/* NEVER render author/license on cards or galleries. */
+function placePhotos(p){ return Array.isArray(p.photos) ? p.photos.slice(0,3) : []; }
 function coverHTML(p, cls){
   const cat = catOf(p.cat);
   const grad = "background:linear-gradient(135deg,"+(cat?cat.color:"#0f766e")+",#c9a227)";
-  if(p.photo){
-    return '<div class="'+cls+'" style="'+grad+'"><img src="'+esc(p.photo)+'" alt="'+esc(L(p.name))+'" loading="lazy" onload="this.parentElement.querySelector(\'.cover-emoji\').style.visibility=\'hidden\'" onerror="this.remove()">'
-      +'<span class="cover-emoji">'+(cat?cat.icon:"📍")+'</span><div class="cover-grad"></div></div>';
+  const ph = placePhotos(p);
+  if(ph.length){
+    const src = ph[0].thumb || ph[0].url;
+    return '<div class="'+cls+'" style="'+grad+'"><img src="'+esc(src)+'" alt="'+esc(placeText(p,"name"))+'" loading="lazy" onerror="this.remove()">'
+      +'<span class="cover-emoji" style="visibility:hidden">'+(cat?cat.icon:"📍")+'</span><div class="cover-grad"></div></div>';
   }
   return '<div class="'+cls+'" style="'+grad+'"><span class="cover-emoji">'+(cat?cat.icon:"📍")+'</span><div class="cover-grad"></div></div>';
 }
-function toast(msg){
-  const el = $("#toast"); el.textContent = msg; el.classList.remove("hidden");
-  clearTimeout(toast._t); toast._t = setTimeout(()=>el.classList.add("hidden"), 2600);
+function needsAttribution(license){
+  return /cc[ -]?by/i.test(license||"");
+}
+function licenseDeed(license){
+  const l = String(license||"").toLowerCase().replace(/\s+/g," ");
+  if(/by-sa/.test(l)){
+    if(/2\.0/.test(l)) return "https://creativecommons.org/licenses/by-sa/2.0/";
+    if(/3\.0/.test(l)) return "https://creativecommons.org/licenses/by-sa/3.0/";
+    return "https://creativecommons.org/licenses/by-sa/4.0/";
+  }
+  if(/by/.test(l)){
+    if(/2\.0/.test(l)) return "https://creativecommons.org/licenses/by/2.0/";
+    if(/3\.0/.test(l)) return "https://creativecommons.org/licenses/by/3.0/";
+    return "https://creativecommons.org/licenses/by/4.0/";
+  }
+  return "https://creativecommons.org/licenses/";
 }
 
-/* ---------- Firebase (optional, never blocks) ---------- */
-let db = null;
-function initFirebase(){
-  try{
-    const cfg = window.MG_FIREBASE_CONFIG;
-    if(!cfg || !cfg.apiKey || cfg.apiKey.indexOf("PASTE")==0) return;
-    if(typeof firebase==="undefined") return;
-    firebase.initializeApp(cfg);
-    db = firebase.firestore();
-    db.collection("places").get().then(snap=>{
-      if(snap.empty) return;
-      const remote = {}; snap.forEach(d=>remote[d.id]=d.data());
-      let changed=false;
-      places = places.map(p=>{ if(remote[p.id]){ changed=true; return {...p, ...remote[p.id]}; } return p; });
-      if(changed) render();
-    }).catch(()=>{});
-  }catch(e){ db=null; }
+/* ---------- ads ---------- */
+function adIsActive(a){
+  if(!a || a.enabled===false) return false;
+  const today = new Date().toISOString().slice(0,10);
+  if(a.start && String(a.start).slice(0,10) > today) return false;
+  if(a.end && String(a.end).slice(0,10) < today) return false;
+  return true;
 }
-function syncPlacesToFirebase(){
-  if(!db) return;
-  try{ places.forEach(p=>db.collection("places").doc(p.id).set(p,{merge:true}).catch(()=>{})); }catch(e){}
+function adPlacements(a){
+  if(Array.isArray(a.placements) && a.placements.length) return a.placements;
+  if(a.placement) return [a.placement];
+  return ["home"];
 }
+function activeAds(placement){
+  return ads.filter(a=>adIsActive(a) && adPlacements(a).includes(placement))
+            .sort((x,y)=>(x.order||0)-(y.order||0));
+}
+function ytId(url){
+  const m = String(url||"").match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([\w-]{6,})/);
+  return m ? m[1] : null;
+}
+function adMediaHTML(a, uid){
+  const vid = a.videoUrl || (a.mediaType==="video" ? a.imageUrl : null);
+  const img = a.imageUrl || a.image || null;
+  if(vid){
+    const yid = ytId(vid);
+    if(yid){
+      return '<div class="ad-video-wrap"><iframe data-yt="'+yid+'" title="'+esc(L(a.title)||"")+'" loading="lazy" allow="autoplay; encrypted-media" allowfullscreen style="width:100%;height:220px;border:0"></iframe></div>';
+    }
+    return '<video class="ad-video" muted loop playsinline preload="none" data-video-src="'+esc(vid)+'"'
+      + (a.poster ? ' poster="'+esc(a.poster)+'"' : '')
+      + '></video><button type="button" class="ad-video-btn" onclick="MG.toggleAdVideo(this)" aria-label="▶">▶</button>';
+  }
+  if(img) return '<img src="'+esc(img)+'" alt="'+esc(L(a.title)||"")+'" loading="lazy">';
+  return "";
+}
+function adHTML(a, style){
+  const isSpon = a._kind==="sponsored" || a.sponsored===true;
+  const label = isSpon ? t("sponsoredLabel") : t("adLabel");
+  const adv = a.advertiserName || (a.advertiser && (a.advertiser.name || a.advertiser.name_en)) || "";
+  const link = a.link || a.destinationUrl || null;
+  const title = L(a.title) || "";
+  const text = L(a.text) || "";
+  const inner = adMediaHTML(a, a.id)
+    + '<div class="ad-body">'
+    + (title? '<h3>'+esc(title)+'</h3>' : "")
+    + (text? '<p>'+esc(text)+'</p>' : "")
+    + (adv? '<p class="small">'+t("adSponsoredBy")+' '+esc(typeof adv==="string"?adv:L(adv))+'</p>' : "")
+    + (link? '<a class="btn btn-sm" href="'+esc(link)+'" target="_blank" rel="noopener sponsored" data-ad-click="'+esc(a.id)+'">'+t("details")+'</a>' : "")
+    + '</div>';
+  const cls = style==="banner" ? "ad-banner" : "ad-card";
+  return '<div class="'+cls+'" data-ad-id="'+esc(a.id)+'" data-ad-view="'+esc(a.id)+'">'
+    + '<span class="ad-label">'+esc(label)+'</span>' + inner + '</div>';
+}
+function adsHTML(placement, style, max){
+  const list = activeAds(placement).slice(0, max||2);
+  if(!list.length) return "";
+  return list.map(a=>adHTML(a, style)).join("");
+}
+function trackAd(id, type){
+  if(!id) return;
+  if(type==="view"){
+    if(_adSeen.has(id)) return;
+    _adSeen.add(id);
+  }
+  fsAdd("mg_ad_stats", { adId: id, type, at: Date.now() });
+  const key = "adStats"; const all = LS.get(key, {});
+  all[id] = all[id] || { view: 0, click: 0 };
+  all[id][type] = (all[id][type]||0)+1;
+  LS.set(key, all);
+}
+function observeAds(){
+  const els = document.querySelectorAll("[data-ad-view]");
+  if(!els.length) return;
+  const fire = (el)=>{
+    trackAd(el.getAttribute("data-ad-view"), "view");
+    const vid = el.querySelector("video[data-video-src]");
+    if(vid && !vid.src){
+      vid.src = vid.getAttribute("data-video-src");
+      try{ const pr = vid.play(); if(pr && pr.catch) pr.catch(()=>{}); }catch(e){}
+    }
+    const fr = el.querySelector("iframe[data-yt]");
+    if(fr && !fr.src){
+      const yid = fr.getAttribute("data-yt");
+      fr.src = "https://www.youtube.com/embed/"+yid+"?autoplay=1&mute=1&loop=1&playlist="+yid;
+    }
+  };
+  if(!("IntersectionObserver" in window)){ els.forEach(fire); return; }
+  const io = new IntersectionObserver((entries)=>{
+    entries.forEach(en=>{
+      if(en.isIntersecting){ fire(en.target); io.unobserve(en.target); }
+    });
+  }, { rootMargin: "200px" });
+  els.forEach(el=>io.observe(el));
+}
+function toggleAdVideo(btn){
+  const wrap = btn.closest(".ad-banner, .ad-card");
+  const vid = wrap ? wrap.querySelector("video") : null;
+  if(!vid) return;
+  if(vid.paused){ try{ const pr = vid.play(); if(pr && pr.catch) pr.catch(()=>{}); }catch(e){} btn.textContent = "⏸"; }
+  else { vid.pause(); btn.textContent = "▶"; }
+  if(vid.muted){ vid.muted = false; }
+}
+document.addEventListener("click", function(e){
+  const c = e.target && e.target.closest ? e.target.closest("[data-ad-click]") : null;
+  if(c) trackAd(c.getAttribute("data-ad-click"), "click");
+});
 
 /* ---------- language ---------- */
 function setLang(l){
+  if(!LANGS.some(x=>x.code===l)) l = "en";
   lang = l; LS.set("lang", l);
-  document.documentElement.lang = l;
-  document.documentElement.dir = l==="ar" ? "rtl" : "ltr";
-  $("#lang-label").textContent = l==="ar" ? "العربية" : "English";
-  $("#lang-screen").classList.add("hidden");
-  $("#app").classList.remove("hidden");
+  applyLang();
+  const ls = $("#lang-screen"); if(ls) ls.classList.add("hidden");
+  const app = $("#app"); if(app) app.classList.remove("hidden");
   applyI18nStatic();
+  applySettings();
   render();
+  mountBot();
+  if(bot.open) botStart();
+}
+function applyLang(){
+  const def = langDef(lang);
+  document.documentElement.lang = lang;
+  document.documentElement.dir = def.dir || (lang==="ar"?"rtl":"ltr");
+  const lbl = $("#lang-label"); if(lbl) lbl.textContent = def.native || def.name || lang;
 }
 function showLangScreen(){
-  $("#lang-screen").classList.remove("hidden");
-  $("#app").classList.add("hidden");
+  buildLangButtons();
+  const ls = $("#lang-screen"); if(ls) ls.classList.remove("hidden");
+  const app = $("#app"); if(app) app.classList.add("hidden");
+}
+function buildLangButtons(){
+  const box = $("#lang-btns"); if(!box) return;
+  box.innerHTML = LANGS.map(l=>
+    '<button class="lang-btn" type="button" onclick="MG.setLang(\''+l.code+'\')">'
+    + '<span class="lang-flag">🌐</span>'
+    + '<span><span class="lang-name">'+esc(l.native||l.name)+'</span>'
+    + '<span class="lang-note">'+esc(l.name)+(l.dir==="rtl"?" • RTL":"")+'</span></span>'
+    + '</button>'
+  ).join("");
 }
 function applyI18nStatic(){
   document.querySelectorAll("[data-i18n]").forEach(el=>{
     const k = el.getAttribute("data-i18n");
-    if(I18N[k]) el.innerHTML = I18N[k][lang];
+    el.innerHTML = t(k);
   });
 }
-function toggleMenu(){ $("#mobile-nav").classList.toggle("hidden"); }
+function toggleMenu(){ const m=$("#mobile-nav"); if(m) m.classList.toggle("hidden"); }
 
 /* ---------- router ---------- */
 function route(){
   const h = location.hash || "#/home";
   document.querySelectorAll(".topnav a").forEach(a=>{
-    a.classList.toggle("active", h.indexOf(a.getAttribute("href"))===0 && a.getAttribute("href")!=="#/home" || (h==="#/home"&&a.getAttribute("href")==="#/home"));
+    const href = a.getAttribute("href")||"";
+    a.classList.toggle("active", href.indexOf("#/")===0 && (h.indexOf(href)===0 || (h==="#/home"&&href==="#/home")));
   });
-  $("#mobile-nav").classList.add("hidden");
+  const mn = $("#mobile-nav"); if(mn) mn.classList.add("hidden");
   const parts = h.replace(/^#\//,"").split("/");
-  if(parts[0]==="category") return renderCategory(parts[1]);
+  if(parts[0]==="category") return renderCategory(parts[1]||"all");
   if(parts[0]==="place") return renderPlace(parts[1]);
   if(parts[0]==="planner") return renderPlanner();
   if(parts[0]==="favorites") return renderFavorites();
-  if(parts[0]==="admin") return renderAdmin();
+  if(parts[0]==="credits") return renderCredits();
+  if(parts[0]==="admin"){ try{ window.open(ADMIN_URL, "_blank"); }catch(e){} return renderHome(); }
   return renderHome();
 }
 window.addEventListener("hashchange", route);
@@ -224,10 +452,11 @@ function placeCard(p){
   return '<article class="place-card" onclick="location.hash=\'#/place/'+p.id+'\'">'
     + coverHTML(p,"place-cover")
     + (isFeatured(p)?'<span class="badge-featured">⭐ '+t("featuredPaid")+'</span>':"")
-    + '<span class="badge-free">'+(p.priceEg? fmt(p.priceEg)+" "+t("egp") : t("free"))+'</span>'
-    + '<div class="place-body"><h3>'+esc(L(p.name))+'</h3>'
+    + '<span class="badge-free">'+(effPrice(p)!=null ? (effPrice(p)===0 ? t("free") : fmt(effPrice(p))+" "+t("egp")) : t("notAvailable"))+'</span>'
+    + '<div class="place-body"><h3>'+esc(placeText(p,"name"))+'</h3>'
     + '<div class="place-meta"><span>📍 '+esc(L(p.city))+' • '+esc(L(p.gov))+'</span>'
-    + '<span class="stars">'+stars(r)+' '+r+'</span><span>('+fmt(totalReviews(p))+')</span></div>'
+    + (r!=null ? '<span class="stars">'+stars(r)+' '+r+'</span><span>('+fmt(totalReviews(p))+')</span>' : '<span class="muted">'+t("notAvailable")+'</span>')
+    + '</div>'
     + '<div class="place-meta"><span class="price">'+priceLabel(p)+'</span></div>'
     + '<div class="place-actions"><button class="btn btn-teal" type="button">'+t("details")+'</button>'
     + '<button class="heart '+(favs.has(p.id)?"on":"")+'" type="button" onclick="event.stopPropagation();MG.toggleFav(\''+p.id+'\')">♥</button></div>'
@@ -248,23 +477,45 @@ function toggleTrip(id){
 
 /* ---------- home ---------- */
 function renderHome(){
-  const cats = window.MG_CATEGORIES||[];
   const feat = places.filter(isFeatured);
-  const top = places.slice().sort((a,b)=>avgRating(b)-avgRating(a)).slice(0,6);
+  const rated = places.filter(p=>avgRating(p)!=null).sort((a,b)=>avgRating(b)-avgRating(a)).slice(0,6);
+  const show = settings.sections || {};
   let html = '<section class="hero"><div class="wrap"><h1>'+t("heroTitle")+'</h1><p>'+t("heroSub")+'</p>'
     + '<div class="searchbar"><input id="home-q" placeholder="'+esc(t("searchPh"))+'" onkeydown="if(event.key===\'Enter\')MG.searchHome()">'
     + '<button class="btn" onclick="MG.searchHome()">'+t("search")+'</button></div></div></section>'
-    + '<div class="wrap"><section class="section"><div class="section-head"><h2>'+t("categories")+'</h2></div><div class="cat-grid">'
-    + cats.map(c=>{
-        const n = places.filter(p=>p.cat===c.id).length;
-        return '<div class="cat-card" onclick="MG.openCat(\''+c.id+'\')"><div class="cat-icon">'+c.icon+'</div><h3>'+esc(L(c.name))+'</h3><p>'+n+' '+t("places")+'</p><span class="cat-count">'+fmt(catClicks[c.id]||0)+' 👁</span></div>';
-      }).join("")
-    + '</div></section>'
-    + '<section class="section"><div class="section-head"><h2>⭐ '+t("featured")+'</h2></div><div class="place-grid">'
-    + feat.map(placeCard).join("") + '</div></section>'
-    + '<section class="section"><div class="section-head"><h2>🏆 '+t("byRating")+'</h2></div><div class="place-grid">'
-    + top.map(placeCard).join("") + '</div></section></div>';
+    + '<div class="wrap">';
+  const homeAds = adsHTML("home", "banner", 1);
+  if(homeAds) html += '<div class="ad-slot">'+homeAds+'</div>';
+  if(show.categories!==false){
+    html += '<section class="section"><div class="section-head"><h2>'+t("categories")+'</h2></div><div class="cat-grid">'
+      + categories.map(c=>{
+          const n = places.filter(p=>p.cat===c.id).length;
+          return '<div class="cat-card" onclick="MG.openCat(\''+c.id+'\')"><div class="cat-icon">'+c.icon+'</div><h3>'+esc(L(c.name))+'</h3><p>'+n+' '+t("places")+'</p><span class="cat-count">'+fmt(catClicks[c.id]||0)+' 👁</span></div>';
+        }).join("")
+      + '</div></section>';
+  }
+  if(show.featured!==false && feat.length){
+    html += '<section class="section"><div class="section-head"><h2>⭐ '+t("featured")+'</h2></div><div class="place-grid">'
+      + feat.map(placeCard).join("") + '</div></section>';
+  }
+  if(show.topRated!==false && rated.length){
+    html += '<section class="section"><div class="section-head"><h2>🏆 '+t("byRating")+'</h2></div><div class="place-grid">'
+      + rated.map(placeCard).join("") + '</div></section>';
+  }
+  if(settings.paymentMode==="paid" && show.paywall!==false){
+    html += '<section class="section"><div class="paywall-note"><h2>💎 '+t("paywallTitle")+'</h2><p>'+t("paywallText")+'</p>'
+      + (subPlans.length? '<h3>'+t("plansTitle")+'</h3>'+subPlans.map(pl=>'<div class="plan-card"><b>'+esc(L(pl.name)||pl.id)+'</b> — '+(pl.price!=null?fmt(pl.price)+" "+t("egp"):"")+' <button class="btn btn-sm btn-teal" onclick="MG.subscribePlan(\''+esc(pl.id)+'\')">'+t("subscribe")+'</button></div>').join("") : "")
+      + '</div></section>';
+  }
+  const homeAds2 = adsHTML("home", "banner", 2);
+  if(homeAds2 && homeAds) html += '<div class="ad-slot">'+homeAds2.split("</div>").slice(1).join("</div>")+'</div>';
+  html += '</div>';
   $("#view").innerHTML = html;
+  applySettings();
+  observeAds();
+}
+function subscribePlan(id){
+  toast(t("subscribe")+" — "+id);
 }
 function openCat(id){
   catClicks[id]=(catClicks[id]||0)+1; LS.set("catClicks", catClicks);
@@ -273,15 +524,15 @@ function openCat(id){
 function searchHome(){
   const q = ($("#home-q").value||"").trim();
   if(!q) return;
-  sessionStorage.setItem("mg_q", q);
+  try{ sessionStorage.setItem("mg_q", q); }catch(e){}
   location.hash = "#/category/all";
 }
 
-/* ---------- category ---------- */
+/* ---------- category / list with filters ---------- */
 function renderCategory(catId){
-  const cats = window.MG_CATEGORIES||[];
   const cat = catOf(catId);
-  const q0 = sessionStorage.getItem("mg_q")||""; sessionStorage.removeItem("mg_q");
+  let q0 = "";
+  try{ q0 = sessionStorage.getItem("mg_q")||""; sessionStorage.removeItem("mg_q"); }catch(e){}
   const govs = [...new Set(places.map(p=>L(p.gov)))].sort();
   const title = cat ? L(cat.name) : t("search");
   let html = '<div class="wrap"><section class="section">'
@@ -291,26 +542,70 @@ function renderCategory(catId){
     + '<div><label>'+t("search")+'</label><input id="f-q" value="'+esc(q0)+'" placeholder="'+esc(t("searchPh"))+'"></div>'
     + '<div><label>'+t("filterGov")+'</label><select id="f-gov"><option value="">'+t("filterCity")+'</option>'
     + govs.map(g=>'<option>'+esc(g)+'</option>').join("") + '</select></div>'
+    + '<div><label>'+t("category")+'</label><select id="f-cat"><option value="all">'+t("viewAll")+'</option>'
+    + categories.map(c=>'<option value="'+c.id+'"'+(c.id===catId?" selected":"")+'>'+esc(L(c.name))+'</option>').join("") + '</select></div>'
+    + '<div><label>'+t("filterPrice")+'</label><select id="f-price">'
+    + '<option value="any">'+t("priceAny")+'</option><option value="free">'+t("priceFreeOnly")+'</option>'
+    + '<option value="100">≤ 100 '+t("egp")+'</option><option value="300">≤ 300 '+t("egp")+'</option>'
+    + '<option value="600">≤ 600 '+t("egp")+'</option></select></div>'
+    + '<div><label>'+t("filterRating")+'</label><select id="f-rating">'
+    + '<option value="any">'+t("ratingAny")+'</option><option value="4">★ 4.0+</option><option value="4.5">★ 4.5+</option></select></div>'
     + '<div><label>'+t("sort")+'</label><select id="f-sort">'
     + '<option value="rating">'+t("byRating")+'</option><option value="priceAsc">'+t("byPriceAsc")+'</option>'
     + '<option value="priceDesc">'+t("byPriceDesc")+'</option><option value="name">'+t("byName")+'</option></select></div>'
-    + '</div><div id="cat-results" class="place-grid"></div></section></div>';
+    + '</div>'
+    + '<div style="margin-bottom:14px"><button class="btn btn-ghost btn-sm" id="f-clear">'+t("clearFilters")+'</button></div>'
+    + '<div id="cat-results" class="place-grid"></div></section></div>';
   $("#view").innerHTML = html;
   const apply = ()=>{
     const q = ($("#f-q").value||"").toLowerCase();
     const gov = $("#f-gov").value;
+    const catSel = $("#f-cat").value;
+    const priceF = $("#f-price").value;
+    const rateF = $("#f-rating").value;
     const sort = $("#f-sort").value;
-    let list = places.filter(p=>(catId==="all"||p.cat===catId));
-    if(q) list = list.filter(p=>(L(p.name)+" "+L(p.city)+" "+L(p.desc)+" "+(p.name.en||"")).toLowerCase().includes(q));
+    let list = places.filter(p=>(catSel==="all"||p.cat===catSel));
+    if(q) list = list.filter(p=>(placeText(p,"name")+" "+L(p.city)+" "+placeText(p,"desc")+" "+(p.name.en||"")).toLowerCase().includes(q));
     if(gov) list = list.filter(p=>L(p.gov)===gov);
-    if(sort==="rating") list.sort((a,b)=>avgRating(b)-avgRating(a));
-    if(sort==="priceAsc") list.sort((a,b)=>(a.priceForeign||0)-(b.priceForeign||0));
-    if(sort==="priceDesc") list.sort((a,b)=>(b.priceForeign||0)-(a.priceForeign||0));
-    if(sort==="name") list.sort((a,b)=>L(a.name).localeCompare(L(b.name), lang==="ar"?"ar":"en"));
-    $("#res-count").textContent = list.length+" "+t("places");
-    $("#cat-results").innerHTML = list.length ? list.map(placeCard).join("") : '<p class="muted">'+t("noResults")+'</p>';
+    if(priceF==="free") list = list.filter(p=>p.priceEg===0 || p.priceForeign===0);
+    if(priceF!=="any" && priceF!=="free"){
+      const max = +priceF;
+      list = list.filter(p=>{ const e=effPrice(p); return e!=null && e<=max; });
+    }
+    if(rateF!=="any"){
+      const min = +rateF;
+      list = list.filter(p=>{ const r=avgRating(p); return r!=null && r>=min; });
+    }
+    if(sort==="rating") list.sort((a,b)=>(avgRating(b)||0)-(avgRating(a)||0));
+    if(sort==="priceAsc") list.sort((a,b)=>{ const x=effPrice(a), y=effPrice(b); return (x==null?1e9:x)-(y==null?1e9:y); });
+    if(sort==="priceDesc") list.sort((a,b)=>{ const x=effPrice(a), y=effPrice(b); return (y==null?-1:y)-(x==null?-1:x); });
+    if(sort==="name") list.sort((a,b)=>placeText(a,"name").localeCompare(placeText(b,"name"), lang==="ar"?"ar":"en"));
+    const rc = $("#res-count"); if(rc) rc.textContent = list.length+" "+t("places");
+    const grid = $("#cat-results");
+    if(!grid) return;
+    if(!list.length){ grid.innerHTML = '<p class="muted">'+t("noResults")+'</p>'; return; }
+    const listAds = activeAds("list").slice(0,2);
+    let out = "";
+    list.forEach((p,i)=>{
+      out += placeCard(p);
+      if(listAds.length && (i===5 || i===11) && listAds.length){
+        const a = listAds.shift();
+        out += adHTML(a, "card");
+      }
+    });
+    grid.innerHTML = out;
+    observeAds();
   };
-  ["f-q","f-gov","f-sort"].forEach(id=>$("#"+id).addEventListener("input", apply));
+  ["f-q","f-gov","f-cat","f-price","f-rating","f-sort"].forEach(id=>{
+    const el = $("#"+id); if(el) el.addEventListener("input", apply);
+  });
+  const clr = $("#f-clear");
+  if(clr) clr.addEventListener("click", ()=>{
+    ["f-q"].forEach(id=>{ const el=$("#"+id); if(el) el.value=""; });
+    ["f-gov","f-cat","f-price","f-rating","f-sort"].forEach(id=>{ const el=$("#"+id); if(el) el.selectedIndex=0; });
+    const fc = $("#f-cat"); if(fc) fc.value = "all";
+    apply();
+  });
   apply();
 }
 
@@ -324,40 +619,54 @@ function renderPlace(id){
   const routes = routesFor(p);
   const sim = places.filter(x=>x.cat===p.cat && x.id!==p.id).slice(0,3);
   const myRatings = ratings[p.id]||[];
+  const ph = placePhotos(p);
   const svcBlock = (type, icon, label)=>{
     const items = svcs.filter(s=>s.type===type);
     if(!items.length) return "";
     return '<h3>'+icon+' '+label+'</h3>' + items.map(s=>
-      '<div class="svc-card"><b>'+esc(L(s.name))+'</b><div class="muted small">📍 '+esc(s.dist)+' • '+stars(s.rating)+' '+s.rating+' • '+esc(L(s.hours))+'</div></div>'
+      '<div class="svc-card"><b>'+esc(L(s.name))+'</b><div class="muted small">📍 '+esc(s.dist||"")+(s.rating!=null?' • '+stars(s.rating)+' '+s.rating:"")+' • '+esc(L(s.hours))+'</div></div>'
     ).join("");
   };
+  const gallery = ph.length
+    ? '<h2 style="margin-top:18px">📸 '+t("galleryTitle")+'</h2><div class="gallery">'
+      + ph.map((x,i)=>'<div class="'+(i===0?"g-main":"")+'"><img src="'+esc(x.thumb||x.url)+'" alt="'+esc(placeText(p,"name"))+'" loading="lazy" onerror="this.remove()"></div>').join("")
+      + '</div>'
+    : '<div class="no-photo-box">📷 '+t("noPhoto")+'</div>';
+  const placeAds = adsHTML("place", "banner", 1);
+  const nearbyAds = adsHTML("nearby", "card", 1);
   let html = coverHTML(p,"detail-cover")
-    + '<div class="detail-title"><h1>'+esc(L(p.name))+'</h1><p>📍 '+esc(L(p.city))+' • '+esc(L(p.gov))+' • '+(cat?esc(L(cat.name)):"")+'</p></div>'
+    + '<div class="detail-title"><h1>'+esc(placeText(p,"name"))+'</h1><p>📍 '+esc(L(p.city))+' • '+esc(L(p.gov))+' • '+(cat?esc(L(cat.name)):"")+'</p></div>'
     + '<div class="wrap"><div class="detail-body">'
     + '<p><a href="#/home">← '+t("home")+'</a> &nbsp; <a href="#/category/'+p.cat+'">← '+esc(cat?L(cat.name):"")+'</a></p>'
+    + (placeAds? '<div class="ad-slot">'+placeAds+'</div>' : "")
     + (isFeatured(p)?'<p><span class="pill paid">⭐ '+t("featuredPaid")+'</span></p>':"")
-    + '<div class="place-meta"><span class="stars">'+stars(r)+' '+r+'</span><span>('+fmt(totalReviews(p))+' '+t("reviewsCount")+')</span>'
+    + '<div class="place-meta">'
+    + (r!=null ? '<span class="stars">'+stars(r)+' '+r+'</span><span>('+fmt(totalReviews(p))+' '+t("reviewsCount")+')</span>' : '<span class="muted">'+t("notAvailable")+'</span>')
     + '<span class="price">'+priceLabel(p)+'</span></div>'
     + '<div class="place-actions" style="display:flex;gap:8px;flex-wrap:wrap">'
     + '<button class="btn btn-teal" onclick="MG.toggleTripSel(\''+p.id+'\')">'+(tripSel.has(p.id)?"✓ ":"＋ ")+t("addTrip")+'</button>'
     + '<button class="btn" onclick="MG.bookTicket(\''+p.id+'\')">🎟 '+t("bookTicket")+'</button>'
     + '<button class="heart '+(favs.has(p.id)?"on":"")+'" onclick="MG.toggleFav(\''+p.id+'\')">♥</button>'
-    + '<a class="btn btn-ghost" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(L(p.name)+" "+L(p.city))+'">🗺 '+t("mapLink")+'</a></div>'
-    + '<h2 style="margin-top:20px">'+t("about")+'</h2><p>'+esc(L(p.desc))+'</p>'
+    + '<a class="btn btn-ghost" target="_blank" rel="noopener" href="'+mapsUrl(p)+'">🗺 '+t("mapLink")+'</a>'
+    + ((p.lat!=null && p.lng!=null)?' <span class="muted small">📍 '+p.lat+', '+p.lng+'</span>':"")
+    + '</div>'
+    + gallery
+    + '<h2 style="margin-top:20px">'+t("about")+'</h2><p>'+esc(placeText(p,"desc"))+'</p>'
     + '<div class="info-grid">'
-    + '<div class="info-box"><b>🕐 '+t("hours")+'</b>'+esc(L(p.hours))+'</div>'
-    + '<div class="info-box"><b>⏱ '+t("duration")+'</b>'+esc(L(p.duration))+'</div>'
-    + '<div class="info-box"><b>🌤 '+t("season")+'</b>'+esc(L(p.season))+'</div>'
-    + '<div class="info-box"><b>🚌 '+t("transport")+'</b>'+esc(L(p.transport))+'</div>'
+    + '<div class="info-box"><b>🕐 '+t("hours")+'</b>'+textOrNA(L(p.hours))+'</div>'
+    + '<div class="info-box"><b>⏱ '+t("duration")+'</b>'+textOrNA(L(p.duration))+'</div>'
+    + '<div class="info-box"><b>🌤 '+t("season")+'</b>'+textOrNA(L(p.season))+'</div>'
+    + '<div class="info-box"><b>🚌 '+t("transport")+'</b>'+textOrNA(L(p.transport))+'</div>'
     + '</div>'
     + '<h2>'+t("tickets")+'</h2><table class="tickets"><tr><th>'+t("adult")+'</th><th>'+t("eg")+'</th><th>'+t("foreign")+'</th><th>'+t("student")+'</th><th>'+t("child")+'</th></tr>'
-    + '<tr><td>'+esc(L(p.name))+'</td><td>'+(p.priceEg?fmt(p.priceEg)+" "+t("egp"):t("free"))+'</td><td>'+(p.priceForeign?fmt(p.priceForeign)+" "+t("egp"):t("free"))+'</td><td>'+(p.priceStudent?fmt(p.priceStudent)+" "+t("egp"):"—")+'</td><td>'+(p.priceChild?fmt(p.priceChild)+" "+t("egp"):t("free"))+'</td></tr></table>'
-    + '<p class="muted small">'+t("footNote")+'</p>'
+    + '<tr><td>'+esc(placeText(p,"name"))+'</td><td>'+priceCell(p.priceEg)+'</td><td>'+priceCell(p.priceForeign)+'</td><td>'+priceCell(p.priceStudent)+'</td><td>'+priceCell(p.priceChild)+'</td></tr></table>'
+    + '<p class="muted small">'+t("pricesApprox")+(p.source? ' • '+t("dataSource")+' '+esc(p.source) : "")+(meta.dataUpdated? ' • '+t("lastUpdated")+' '+esc(meta.dataUpdated) : "")+'</p>'
     + '<h2 style="margin-top:18px">🛣 '+t("routes")+'</h2>'
-    + routes.map(rt=>'<div class="route-card"><div><span class="route-mode">'+esc(L(rt.mode))+'</span><div class="muted small">'+t("from")+': '+esc(L(rt.from))+' • '+t("time")+': '+esc(L(rt.time))+'</div></div><span class="route-cost">'+esc(rt.cost)+'</span></div>').join("")
+    + (routes.length? routes.map(rt=>'<div class="route-card"><div><span class="route-mode">'+esc(L(rt.mode))+'</span><div class="muted small">'+t("from")+': '+esc(L(rt.from))+' • '+t("time")+': '+esc(L(rt.time))+'</div></div><span class="route-cost">'+esc(rt.cost)+'</span></div>').join("") : '<p class="muted">'+t("notAvailable")+'</p>')
     + '<h2 style="margin-top:18px">📍 '+t("nearby")+'</h2><div class="svc-grid">'
-    + svcBlock("restaurant","🍽",t("restaurants")) + svcBlock("market","🛒",t("markets")) + svcBlock("pharmacy","💊",t("pharmacies"))
+    + svcBlock("restaurant","🍽",t("restaurants")) + svcBlock("hotel","🏨",t("hotels")) + svcBlock("market","🛒",t("markets")) + svcBlock("pharmacy","💊",t("pharmacies"))
     + '</div>'
+    + (nearbyAds? '<div class="ad-slot">'+nearbyAds+'</div>' : "")
     + '<h2 style="margin-top:18px">⭐ '+t("rateIt")+'</h2>'
     + '<div class="panel"><div class="stars-input" id="rate-stars">'
     + [1,2,3,4,5].map(n=>'<button type="button" onclick="MG.setRate('+n+')" data-n="'+n+'">★</button>').join("")
@@ -369,63 +678,96 @@ function renderPlace(id){
     + '</div></div>';
   $("#view").innerHTML = html;
   try{ window.scrollTo(0,0); }catch(e){}
+  observeAds();
 }
-let _rate = 5;
 function setRate(n){
   _rate = n;
   document.querySelectorAll("#rate-stars button").forEach(b=>b.classList.toggle("on", +b.dataset.n<=n));
 }
-function submitRating(id){
-  const comment = ($("#rate-comment").value||"").trim();
+async function submitRating(id){
+  const comment = ((($("#rate-comment")||{}).value)||"").trim();
+  const rec = { stars: _rate, comment, at: Date.now() };
   ratings[id] = ratings[id]||[];
-  ratings[id].push({stars:_rate, comment, at:Date.now()});
+  ratings[id].push(rec);
   LS.set("ratings", ratings);
+  const rid = await fsAdd("mg_ratings", { placeId: id, stars: _rate, comment, at: Date.now() });
+  if(rid) rec.remoteId = rid;
   toast(t("thanksRating")); render();
 }
-function bookTicket(id){
+async function bookTicket(id){
   const p = getPlace(id); if(!p) return;
-  const amount = p.priceForeign||p.priceEg||0;
-  bookings.push({placeId:id, amount, at:Date.now()});
+  const amount = effPrice(p)||0;
+  bookings.push({ placeId: id, amount, at: Date.now() });
   LS.set("bookings", bookings);
+  await fsAdd("mg_bookings", { placeId: id, amount, at: Date.now() });
   toast(t("booked"));
 }
 
-/* ---------- planner ---------- */
+/* ---------- photo credits page ---------- */
+function renderCredits(){
+  const rows = [];
+  places.forEach(p=>{
+    placePhotos(p).forEach(ph=>{
+      if(!needsAttribution(ph.license)) return;
+      rows.push({ place: p, ph });
+    });
+  });
+  let html = '<div class="wrap"><section class="section"><p><a href="#/home">← '+t("home")+'</a></p>'
+    + '<h2>📷 '+t("creditsTitle")+'</h2><p class="muted">'+t("creditsIntro")+'</p>';
+  if(!rows.length){
+    html += '<p class="muted">'+t("creditsNone")+'</p>';
+  } else {
+    html += '<div style="overflow:auto"><table class="credits-table"><tr><th></th><th>'+t("creditsPlace")+'</th><th>'+t("creditsPhotographer")+'</th><th>'+t("creditsSource")+'</th><th>'+t("creditsLicense")+'</th><th>'+t("creditsOriginal")+'</th></tr>'
+      + rows.map(({place, ph})=>{
+          const orig = ph.sourceUrl || ph.url || "";
+          return '<tr><td>'+(ph.thumb||ph.url? '<img src="'+esc(ph.thumb||ph.url)+'" alt="" loading="lazy">' : "")+'</td>'
+            + '<td><a href="#/place/'+place.id+'">'+esc(placeText(place,"name"))+'</a></td>'
+            + '<td>'+esc(ph.author||"—")+'</td>'
+            + '<td>'+esc(ph.source||"Wikimedia Commons")+'</td>'
+            + '<td><a href="'+esc(licenseDeed(ph.license))+'" target="_blank" rel="noopener">'+esc(ph.license||"—")+'</a></td>'
+            + '<td>'+(orig? '<a href="'+esc(orig)+'" target="_blank" rel="noopener">↗</a>' : "—")+'</td></tr>';
+        }).join("")
+      + '</table></div>';
+  }
+  html += '</section></div>';
+  $("#view").innerHTML = html;
+  try{ window.scrollTo(0,0); }catch(e){}
+}
+
+/* ---------- planner (v1 logic + v1.2 delegation fix) ---------- */
 function packingFor(type, cats){
-  const P = window.MG_PACKING||{};
+  const P = packing||{};
   const out = [...(P.base?L2(P.base):[])];
   const add = arr=>{ (arr||[]).forEach(x=>{ if(!out.includes(x)) out.push(x); }); };
   if(P[type]) add(L2(P[type]));
   cats.forEach(c=>{ if(P[c]) add(L2(P[c])); });
   return out;
-  function L2(o){ return o[lang]||o.ar||[]; }
+  function L2(o){ return o[lang]||o.en||o.ar||[]; }
 }
 function renderPlanner(){
-  const types = window.MG_TRIP_TYPES||[];
   let html = '<div class="wrap"><section class="section"><h2>🧳 '+t("plannerTitle")+'</h2><p class="muted">'+t("plannerSub")+'</p>'
     + '<div class="panel"><div class="form-grid">'
-    + '<div><label>'+t("tripType")+'</label><select id="pl-type">'+types.map(x=>'<option value="'+x.id+'">'+esc(L(x.name))+'</option>').join("")+'</select></div>'
+    + '<div><label>'+t("tripType")+'</label><select id="pl-type">'+tripTypes.map(x=>'<option value="'+x.id+'">'+esc(L(x.name))+'</option>').join("")+'</select></div>'
     + '<div><label>'+t("days")+'</label><input id="pl-days" type="number" min="1" max="14" value="3"></div>'
     + '<div><label>'+t("travelers")+'</label><input id="pl-trav" type="number" min="1" max="20" value="2"></div>'
     + '<div><label>'+t("visitorType")+'</label><select id="pl-vis"><option value="eg">'+t("eg")+'</option><option value="foreign">'+t("foreign")+'</option></select></div>'
     + '</div><div style="margin-top:14px"><label style="font-weight:700">'+t("choosePlaces")+' (<span id="pick-count">'+tripSel.size+' ✓</span>)</label>'
     + '<div class="pick-list" id="pick-list">'
-    + (window.MG_CATEGORIES||[]).map(c=>{
+    + categories.map(c=>{
         const items = places.filter(p=>p.cat===c.id);
         return '<div><b>'+c.icon+' '+esc(L(c.name))+'</b>'+items.map(p=>
-          '<label class="pick-item"><input type="checkbox" data-pid="'+p.id+'" '+(tripSel.has(p.id)?"checked":"")+'><span>'+esc(L(p.name))+' — '+esc(L(p.city))+'</span></label>'
+          '<label class="pick-item"><input type="checkbox" data-pid="'+p.id+'" '+(tripSel.has(p.id)?"checked":"")+'><span>'+esc(placeText(p,"name"))+' — '+esc(L(p.city))+'</span></label>'
         ).join("")+'</div>';
       }).join("")
     + '</div></div>'
     + '<div style="margin-top:14px"><button class="btn btn-teal btn-block" onclick="MG.buildPlan()">✨ '+t("genPlan")+'</button></div>'
     + '</div><div id="plan-out"></div>'
     + '<div class="panel"><h2>💾 '+t("savedPlans")+'</h2><div id="saved-plans">'
-    + (plans.length? plans.map((pl,i)=>'<div class="partner-row"><div><b>'+esc(pl.title)+'</b><div class="muted small">'+esc(pl.typeName)+' • '+pl.days+' '+t("days")+' • '+fmt(pl.total)+' '+t("egp")+'</div></div><button class="btn btn-sm btn-danger" onclick="MG.delPlan('+i+')">'+t("del")+'</button></div>').join("") : '<p class="muted">'+t("noPlans")+'</p>')
+    + (plans.length? plans.map((pl,i)=>'<div class="plan-card"><div><b>'+esc(pl.title)+'</b><div class="muted small">'+esc(pl.typeName)+' • '+pl.days+' '+t("days")+' • '+fmt(pl.total)+' '+t("egp")+'</div></div><button class="btn btn-sm btn-danger" onclick="MG.delPlan('+i+')">'+t("del")+'</button></div>').join("") : '<p class="muted">'+t("noPlans")+'</p>')
     + '</div></div></section></div>';
   $("#view").innerHTML = html;
-  /* v1.2: checkbox state is bound by event delegation on the list itself,
-     not by inline onchange — so a tick always reaches the state, and the
-     counter is updated from the real Set. */
+  /* v1.2 fix: checkbox state bound by event delegation on the list itself,
+     never inline onchange — a tick always reaches the state. */
   var plEl = $("#pick-list");
   if(plEl) plEl.addEventListener("change", function(e){
     var cb = e.target && e.target.closest ? e.target.closest("input[type=checkbox][data-pid]") : null;
@@ -436,7 +778,6 @@ function renderPlanner(){
     var pc = document.getElementById("pick-count");
     if(pc) pc.textContent = tripSel.size + " ✓";
   });
-  return;
 }
 function buildPlan(){
   const type = $("#pl-type").value;
@@ -445,16 +786,13 @@ function buildPlan(){
   const vis = $("#pl-vis").value;
   const sel = places.filter(p=>tripSel.has(p.id));
   if(!sel.length){ toast(t("choosePlaces")); return; }
-  /* auto-organise by governorate: one governorate per day (a group with
-     more than 3 places spans consecutive days); leftover days are free.
-     If there are more day-chunks than days, extras merge into the last day
-     and the day title lists every governorate it contains. */
+  /* one governorate per day; a group with more than 3 places spans
+     consecutive days; leftover days are free days. If day-chunks exceed
+     days, extras merge into the last day and its title lists every
+     governorate it contains. Groups keep itinerary insertion order. */
   const groups = {};
   sel.forEach(p=>{ const g=L(p.gov); (groups[g]=groups[g]||[]).push(p); });
-  /* keep groups in itinerary order (Cairo/Giza first, then south) — do not
-     re-sort groups by rating, or Luxor would jump ahead of Cairo. */
-  const groupList = Object.values(groups)
-    .map(g=>g.sort((a,b)=>avgRating(b)-avgRating(a)));
+  const groupList = Object.values(groups).map(g=>g.sort((a,b)=>(avgRating(b)||0)-(avgRating(a)||0)));
   const perDay = 3;
   const dayLists = [];
   groupList.forEach(g=>{ for(let i=0;i<g.length;i+=perDay) dayLists.push(g.slice(i,i+perDay)); });
@@ -462,15 +800,16 @@ function buildPlan(){
   while(dayLists.length>days){ const ex=dayLists.pop(); dayLists[dayLists.length-1].push(...ex); }
   const priceOf = p => vis==="foreign" ? (p.priceForeign||0) : (p.priceEg||0);
   const total = sel.reduce((s,p)=>s+priceOf(p),0)*trav;
-  const typeName = L((window.MG_TRIP_TYPES||[]).find(x=>x.id===type).name);
+  const typeObj = tripTypes.find(x=>x.id===type);
+  const typeName = typeObj ? L(typeObj.name) : type;
   const cats = [...new Set(sel.map(p=>p.cat))];
   const pack = packingFor(type, cats);
   const title = typeName+" — "+sel.length+" "+t("places");
   const out = '<div class="panel"><h2>✅ '+t("planReady")+' — '+esc(title)+'</h2>'
     + '<p><b>'+t("totalTickets")+': '+fmt(total)+' '+t("egp")+'</b> <span class="muted">('+trav+' × '+t("perPerson")+')</span></p>'
     + dayLists.map((list,i)=> '<div class="day-plan"><h4>📅 '+t("day")+' '+(i+1)+(list.length?' — '+esc([...new Set(list.map(p=>L(p.gov)))].join(" + ")):"")+'</h4>'
-        + (list.length? list.map(p=>'<div>• <a href="#/place/'+p.id+'">'+esc(L(p.name))+'</a> — '+esc(L(p.city))+' • '+esc(L(p.duration))+' • '+(priceOf(p)?fmt(priceOf(p))+" "+t("egp"):t("free"))+'</div>').join("") : '<div class="muted">🌴 '+t("freeDay")+'</div>') + '</div>').join("")
-    + '<h3>🎒 '+t("packing")+' <span class="muted small">('+esc(typeName)+' + '+cats.map(c=>esc(L(catOf(c).name))).join("، ")+')</span></h3>'
+        + (list.length? list.map(p=>'<div>• <a href="#/place/'+p.id+'">'+esc(placeText(p,"name"))+'</a> — '+esc(L(p.city))+' • '+esc(L(p.duration))+' • '+(priceOf(p)?fmt(priceOf(p))+" "+t("egp"):t("free"))+'</div>').join("") : '<div class="muted">🌴 '+t("freeDay")+'</div>') + '</div>').join("")
+    + '<h3>🎒 '+t("packing")+' <span class="muted small">('+esc(typeName)+' + '+cats.map(c=>{ const co=catOf(c); return co?esc(L(co.name)):c; }).join("، ")+')</span></h3>'
     + '<ul class="pack-list">'+pack.map(x=>'<li>☑ '+esc(x)+'</li>').join("")+'</ul>'
     + '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn btn-teal" onclick="MG.savePlan(\''+esc(title.replace(/'/g,""))+'\','+total+','+days+')">'+t("savePlan")+'</button>'
     + '<button class="btn btn-ghost" onclick="window.print()">🖨 '+t("printPlan")+'</button></div></div>';
@@ -493,153 +832,412 @@ function renderFavorites(){
     + '</section></div>';
 }
 
-/* ---------- admin ---------- */
-function renderAdmin(){
-  if(!adminAuthed){
-    $("#view").innerHTML = '<div class="wrap"><section class="section"><div class="panel" style="max-width:440px;margin:40px auto">'
-      + '<h2>🔐 '+t("adminTitle")+'</h2><label>'+t("adminPass")+'</label>'
-      + '<input id="admin-pass" type="password" placeholder="••••••••" onkeydown="if(event.key===\'Enter\')MG.adminLogin()">'
-      + '<div style="margin-top:12px"><button class="btn btn-teal btn-block" onclick="MG.adminLogin()">'+t("enter")+'</button></div>'
-      + '<p id="admin-err" class="muted" style="color:var(--red)"></p></div></section></div>';
-    return;
+/* ---------- trip-planner bot (100% rule-based, zero external calls) ---------- */
+/* No network, no AI service, no keys, no card: scoring, itinerary, cost and
+   packing all run over the site's own data. Config is admin-editable via
+   Firestore mg_settings doc "site" field `bot`; the defaults below are
+   seed only. A category the admin adds appears automatically in the types
+   question and gets a default packing list. */
+const DEFAULT_PACK = { ar: ["حذاء مريح", "زجاجة مياه", "واقي شمس", "كاميرا"], en: ["Comfortable shoes", "Water bottle", "Sunscreen", "Camera"] };
+const MG_BOT_DEFAULTS = {
+  budgetCaps: { eco: 1500, mid: 5000, lux: 15000 },
+  placesPerDay: 3,
+  pace: { solo: 3, couple: 3, family: 2, friends: 4 },
+  groupSize: { solo: 1, couple: 2, family: 4, friends: 3 },
+  weights: { religious: 10, cultural: 10, entertainment: 10, therapeutic: 10, sports: 10, safari: 10 },
+  cityBonus: 8, govBonus: 4,
+  packing: {
+    base: { ar: ["بطاقة الهوية / جواز السفر", "نقود وكارت بنكي", "شاحن موبايل وباور بانك", "مياه ووجبات خفيفة", "واقي شمس وقبعة", "كاميرا"], en: ["ID / passport", "Cash and bank card", "Phone charger and power bank", "Water and snacks", "Sunscreen and hat", "Camera"] },
+    cultural: { ar: ["حذاء مريح للمشي الطويل", "كتاب أو دليل عن الآثار", "نظارة شمس"], en: ["Comfortable walking shoes", "A guidebook about the monuments", "Sunglasses"] },
+    religious: { ar: ["ملابس محتشمة", "غطاء رأس للزيارة", "حذاء سهل الخلع"], en: ["Modest clothing", "Head covering for the visit", "Easy slip-off shoes"] },
+    entertainment: { ar: ["حذاء مريح", "زجاجة مياه", "واقي شمس", "كاميرا"], en: ["Comfortable shoes", "Water bottle", "Sunscreen", "Camera"] },
+    therapeutic: { ar: ["التقارير الطبية والأدوية", "ملابس قطنية مريحة", "منشفة خاصة", "كريم مرطب للجلد", "قبعة واسعة", "زجاجة مياه"], en: ["Medical reports and medicines", "Comfortable cotton clothes", "Personal towel", "Skin moisturiser", "Wide-brim hat", "Water bottle"] },
+    sports: { ar: ["ملابس رياضية", "حذاء رياضي", "زجاجة مياه كبيرة", "منشفة", "واقي شمس مقاوم للماء"], en: ["Sports clothes", "Sports shoes", "Large water bottle", "Towel", "Water-resistant sunscreen"] },
+    safari: { ar: ["كيس نوم خفيف", "كشاف رأس وبطاريات", "ملابس قطنية فاتحة", "وشاح ضد الرمال", "حذاء صحراوي مقفول", "زجاجة مياه كبيرة"], en: ["Light sleeping bag", "Headlamp and spare batteries", "Light cotton clothes", "Sand scarf", "Closed desert boots", "Large water bottle"] }
+  },
+  texts: {}
+};
+function botConfig(){
+  const d = JSON.parse(JSON.stringify(MG_BOT_DEFAULTS));
+  const ov = (settings && settings.bot) || {};
+  ["budgetCaps","pace","groupSize","weights"].forEach(function(k){ if(ov[k]) Object.assign(d[k], ov[k]); });
+  if(ov.placesPerDay!=null) d.placesPerDay = ov.placesPerDay;
+  if(ov.cityBonus!=null) d.cityBonus = ov.cityBonus;
+  if(ov.govBonus!=null) d.govBonus = ov.govBonus;
+  if(ov.packing) Object.keys(ov.packing).forEach(function(c){ d.packing[c] = ov.packing[c]; });
+  if(ov.texts) d.texts = ov.texts;
+  return d;
+}
+function botText(key){
+  const cfg = botConfig();
+  if(cfg.texts && cfg.texts[lang] && cfg.texts[lang][key]) return cfg.texts[lang][key];
+  return t(key);
+}
+function botPackingFor(types){
+  const cfg = botConfig();
+  const out = [];
+  const add = function(arr){ (arr||[]).forEach(function(x){ if(out.indexOf(x)<0) out.push(x); }); };
+  const loc = function(o){ return (o && (o[lang]||o.en||o.ar)) || []; };
+  add(loc(cfg.packing.base));
+  types.forEach(function(c){
+    if(cfg.packing[c]) add(loc(cfg.packing[c]));
+    else if(packing[c]) add(loc(packing[c]));
+    else add(loc(DEFAULT_PACK));
+  });
+  return out;
+}
+function havKm(a, b){
+  if(!a || !b || a.lat==null || a.lng==null || b.lat==null || b.lng==null) return 0;
+  const R = 6371, dLa = (b.lat-a.lat)*Math.PI/180, dLo = (b.lng-a.lng)*Math.PI/180;
+  const s = Math.sin(dLa/2)*Math.sin(dLa/2) + Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLo/2)*Math.sin(dLo/2);
+  return 2*R*Math.asin(Math.sqrt(s));
+}
+function parseCostNum(str){
+  const norm = String(str||"").replace(/[٠-٩]/g, function(d){ return "٠١٢٣٤٥٦٧٨٩".indexOf(d); });
+  const nums = (norm.match(/\d+(?:\.\d+)?/g)||[]).map(Number).filter(function(n){ return isFinite(n); });
+  if(!nums.length) return 0;
+  return (Math.min.apply(null, nums) + Math.max.apply(null, nums)) / 2;
+}
+function cheapestRouteCost(cityAr){
+  const routes = cityRoutes[cityAr] || [];
+  let best = null;
+  routes.forEach(function(rt){ const c = parseCostNum(rt.cost); if(c>0 && (best==null || c<best)) best = c; });
+  return best || 0;
+}
+function botGeneratePlan(a){
+  const cfg = botConfig();
+  const vis = a.visitor || "eg";
+  const priceOf = function(p){ return vis==="foreign" ? (p.priceForeign==null?0:p.priceForeign) : (p.priceEg==null?0:p.priceEg); };
+  const priceKnown = function(p){ return vis==="foreign" ? p.priceForeign!=null : p.priceEg!=null; };
+  const perDay = cfg.pace[a.group] || cfg.placesPerDay;
+  const totalWanted = a.days * perDay;
+  const cap = cfg.budgetCaps[a.budget] || cfg.budgetCaps.mid;
+  const scored = places.filter(function(p){ return a.types.indexOf(p.cat)>=0; }).map(function(p){
+    let s = 0;
+    s += (cfg.weights[p.cat]!=null ? cfg.weights[p.cat] : 10);
+    if(a.city && a.city!=="any"){
+      if(p.city.ar===a.city || p.city.en===a.city) s += cfg.cityBonus;
+      else if(p.gov.ar===a.city || p.gov.en===a.city) s += cfg.govBonus;
+    }
+    if(p.rating!=null) s += p.rating;
+    if(p.featured) s += 1;
+    return { p: p, s: s, price: priceOf(p), known: priceKnown(p) };
+  });
+  scored.sort(function(x,y){ return y.s - x.s || (avgRating(y.p)||0) - (avgRating(x.p)||0); });
+  const chosen = [];
+  let ticketPP = 0;
+  scored.forEach(function(x){
+    if(chosen.length >= totalWanted) return;
+    if(x.price>0 && ticketPP + x.price > cap && chosen.length >= a.days) return;
+    chosen.push(x); ticketPP += x.price;
+  });
+  if(!chosen.length) return null;
+  const byCity = {};
+  chosen.forEach(function(x){ const c = L(x.p.city); (byCity[c] = byCity[c]||[]).push(x); });
+  const cityKeys = Object.keys(byCity).sort(function(c1, c2){
+    const a1 = byCity[c1].some(function(x){ return x.p.city.ar===a.city || x.p.city.en===a.city; }) ? 0 : 1;
+    const a2 = byCity[c2].some(function(x){ return x.p.city.ar===a.city || x.p.city.en===a.city; }) ? 0 : 1;
+    return a1 - a2;
+  });
+  const daysPlan = [];
+  for(let i=0;i<a.days;i++) daysPlan.push([]);
+  let d = 0;
+  cityKeys.forEach(function(c){
+    const list = byCity[c].slice();
+    const anchor = list[0].p;
+    list.sort(function(x,y){ return havKm(anchor, x.p) - havKm(anchor, y.p); });
+    for(let i=0;i<list.length;i+=perDay){
+      const chunk = list.slice(i, i+perDay);
+      if(d < a.days && daysPlan[d].length) d++;
+      if(d >= a.days){ daysPlan[a.days-1] = daysPlan[a.days-1].concat(chunk); }
+      else daysPlan[d] = daysPlan[d].concat(chunk);
+    }
+  });
+  const gsize = cfg.groupSize[a.group] || 1;
+  let transport = 0;
+  daysPlan.forEach(function(day){
+    if(!day.length) return;
+    transport += cheapestRouteCost(day[0].p.city.ar) * 2;
+  });
+  const tickets = ticketPP * gsize;
+  const total = tickets + transport;
+  return {
+    days: a.days, group: a.group, types: a.types.slice(), city: a.city, visitor: vis,
+    daysPlan: daysPlan, placeIds: chosen.map(function(x){ return x.p.id; }),
+    tickets: tickets, transport: transport, total: total, perPerson: Math.round(total / gsize),
+    unknownPrice: chosen.some(function(x){ return !x.known; }), travelers: gsize
+  };
+}
+
+/* ---------- bot UI ---------- */
+let bot = { open: false, step: null, answers: { types: [] }, plan: null, started: false };
+function cap(s){ return String(s||"").charAt(0).toUpperCase() + String(s||"").slice(1); }
+function mountBot(){
+  if(document.getElementById("bot-fab")) return;
+  const fab = document.createElement("button");
+  fab.id = "bot-fab"; fab.className = "bot-fab"; fab.type = "button";
+  fab.innerHTML = "🤖"; fab.title = t("botTitle"); fab.setAttribute("aria-label", t("botTitle"));
+  fab.addEventListener("click", botToggle);
+  const panel = document.createElement("div");
+  panel.id = "bot-panel"; panel.className = "bot-panel hidden";
+  panel.innerHTML = '<div class="bot-head"><b>🤖 <span id="bot-title">'+esc(t("botTitle"))+'</span></b><button type="button" id="bot-close" aria-label="close">✕</button></div>'
+    + '<div id="bot-msgs" class="bot-msgs"></div>'
+    + '<div id="bot-input" class="bot-input"></div>';
+  document.body.appendChild(fab);
+  document.body.appendChild(panel);
+  panel.querySelector("#bot-close").addEventListener("click", botToggle);
+  panel.addEventListener("click", botPanelClick);
+}
+function botToggle(){
+  const panel = document.getElementById("bot-panel");
+  const fab = document.getElementById("bot-fab");
+  if(!panel) return;
+  const hidden = panel.classList.toggle("hidden");
+  bot.open = !hidden;
+  if(fab) fab.textContent = bot.open ? "✕" : "🤖";
+  if(bot.open && !bot.started) botStart();
+}
+function botMsgsEl(){ return document.getElementById("bot-msgs"); }
+function botScroll(){ const m = botMsgsEl(); if(m) m.scrollTop = m.scrollHeight; }
+function botSay(html, who){
+  const m = botMsgsEl(); if(!m) return;
+  const div = document.createElement("div");
+  div.className = "bot-msg" + (who==="user" ? " user" : "");
+  div.innerHTML = html;
+  m.appendChild(div);
+  botScroll();
+}
+function botTypingThen(fn, ms){
+  const m = botMsgsEl(); if(!m){ fn(); return; }
+  const div = document.createElement("div");
+  div.className = "bot-msg bot-typing";
+  div.innerHTML = "<span></span><span></span><span></span>";
+  m.appendChild(div);
+  botScroll();
+  setTimeout(function(){ if(div.parentNode) div.parentNode.removeChild(div); fn(); }, ms==null?300:ms);
+}
+function botSetInput(html){
+  const el = document.getElementById("bot-input");
+  if(el) el.innerHTML = html || "";
+}
+function botStart(){
+  bot.answers = { types: [] }; bot.plan = null; bot.started = true; bot.step = "lang";
+  const m = botMsgsEl(); if(m) m.innerHTML = "";
+  botSay(esc(botText("botWelcome")));
+  botAskLang();
+}
+function botAskLang(){
+  bot.step = "lang";
+  botSay(esc(botText("botQLang")));
+  const chips = LANGS.map(function(l){
+    return '<button type="button" class="bot-chip" data-bot-act="lang" data-bot-val="'+l.code+'">'+esc(l.native)+'</button>';
+  }).join("");
+  botSetInput('<div class="bot-chips">' + chips
+    + '<button type="button" class="bot-chip" data-bot-act="continue">'+esc(botText("botContinue"))+'</button></div>');
+}
+function botAskDays(){
+  bot.step = "days";
+  botSay(esc(botText("botQDays")));
+  botSetInput('<div class="bot-chips">' + [1,2,3,4,5,7,10,14].map(function(n){
+    return '<button type="button" class="bot-chip" data-bot-act="days" data-bot-val="'+n+'">'+n+'</button>';
+  }).join("") + '</div>');
+}
+function botAskBudget(){
+  bot.step = "budget";
+  botSay(esc(botText("botQBudget")));
+  botSetInput('<div class="bot-chips">'
+    + '<button type="button" class="bot-chip" data-bot-act="budget" data-bot-val="eco">'+esc(botText("botBudgetEco"))+'</button>'
+    + '<button type="button" class="bot-chip" data-bot-act="budget" data-bot-val="mid">'+esc(botText("botBudgetMid"))+'</button>'
+    + '<button type="button" class="bot-chip" data-bot-act="budget" data-bot-val="lux">'+esc(botText("botBudgetLux"))+'</button></div>');
+}
+function botAskVisitor(){
+  bot.step = "visitor";
+  botSay(esc(botText("botQVisitor")));
+  botSetInput('<div class="bot-chips">'
+    + '<button type="button" class="bot-chip" data-bot-act="visitor" data-bot-val="eg">'+esc(botText("botVisitorEg"))+'</button>'
+    + '<button type="button" class="bot-chip" data-bot-act="visitor" data-bot-val="foreign">'+esc(botText("botVisitorForeign"))+'</button></div>');
+}
+function botAskTypes(){
+  bot.step = "types";
+  botSay(esc(botText("botQTypes")));
+  /* categories are read dynamically — a category the admin adds appears here */
+  const list = categories.map(function(c){
+    return '<label class="bot-type"><input type="checkbox" data-bot-type="'+c.id+'"> <span>'+(c.icon||"📍")+' '+esc(L(c.name))+'</span></label>';
+  }).join("");
+  botSetInput('<div>' + list
+    + '<button type="button" class="btn btn-teal btn-block" data-bot-act="types-done">✓ '+esc(botText("botTypesDone"))+'</button></div>');
+}
+function botAskCity(){
+  bot.step = "city";
+  botSay(esc(botText("botQCity")));
+  const seen = {};
+  const cities = [];
+  places.forEach(function(p){
+    if(!seen[p.city.ar]){ seen[p.city.ar] = true; cities.push({ ar: p.city.ar, en: p.city.en }); }
+  });
+  cities.sort(function(a,b){ return (a.en||a.ar).localeCompare(b.en||b.ar); });
+  botSetInput('<select id="bot-city"><option value="any">'+esc(botText("botCityAny"))+'</option>'
+    + cities.map(function(c){ return '<option value="'+esc(c.ar)+'">'+esc(L(c))+'</option>'; }).join("")
+    + '</select><button type="button" class="btn btn-teal btn-block" data-bot-act="city-go">✓ '+esc(botText("botContinue"))+'</button>');
+}
+function botAskGroup(){
+  bot.step = "group";
+  botSay(esc(botText("botQGroup")));
+  botSetInput('<div class="bot-chips">'
+    + '<button type="button" class="bot-chip" data-bot-act="group" data-bot-val="solo">'+esc(botText("botGroupSolo"))+'</button>'
+    + '<button type="button" class="bot-chip" data-bot-act="group" data-bot-val="couple">'+esc(botText("botGroupCouple"))+'</button>'
+    + '<button type="button" class="bot-chip" data-bot-act="group" data-bot-val="family">'+esc(botText("botGroupFamily"))+'</button>'
+    + '<button type="button" class="bot-chip" data-bot-act="group" data-bot-val="friends">'+esc(botText("botGroupFriends"))+'</button></div>');
+}
+function botResultHTML(plan){
+  const a = bot.answers;
+  const typeNames = a.types.map(function(id){ const c = catOf(id); return c ? L(c.name) : id; }).join("، ");
+  let h = '<div class="bot-plan"><h3>✨ '+esc(botText("botPlanTitle"))+'</h3>'
+    + '<p class="muted small">'+a.days+' '+esc(botText("botDays"))+' • '+esc(botText("botGroup"+cap(a.group)))+' • '+esc(typeNames)+'</p>';
+  plan.daysPlan.forEach(function(day, i){
+    const cities = [];
+    day.forEach(function(x){ const c = L(x.p.city); if(cities.indexOf(c)<0) cities.push(c); });
+    h += '<div class="bot-day"><b>📅 '+esc(botText("botDay"))+' '+(i+1)+(day.length?' — '+esc(cities.join(" + ")):"")+'</b>';
+    if(day.length){
+      h += '<ul>' + day.map(function(x){
+        return '<li><a href="#/place/'+x.p.id+'">'+esc(placeText(x.p,"name"))+'</a> — '+(x.price? fmt(x.price)+" "+t("egp") : t("free"))+'</li>';
+      }).join("") + '</ul>';
+    } else {
+      h += '<div class="muted">🌴 '+esc(botText("botFreeDay"))+'</div>';
+    }
+    h += '</div>';
+  });
+  h += '<p><b>'+esc(botText("botEstCost"))+': '+fmt(plan.total)+' '+t("egp")+'</b> <span class="muted">('
+    + esc(botText("botTickets"))+': '+fmt(plan.tickets)+' • '+esc(botText("botTransport"))+': '+fmt(plan.transport)
+    + ' • '+fmt(plan.perPerson)+' '+t("egp")+' '+esc(botText("botPerPerson"))+')</span></p>';
+  h += '<p class="muted small">'+esc(botText("botCostNote"))+'</p>';
+  h += '<h4>🎒 '+esc(botText("botPacking"))+'</h4><ul class="bot-pack">'
+    + botPackingFor(a.types).map(function(x){ return '<li>☑ '+esc(x)+'</li>'; }).join("") + '</ul></div>';
+  return h;
+}
+function botGenerate(){
+  bot.step = "result";
+  botSetInput("");
+  botTypingThen(function(){
+    const plan = botGeneratePlan(bot.answers);
+    if(!plan){
+      botSay(esc(botText("botNoPlaces")));
+      botSetInput('<button type="button" class="btn btn-teal btn-block" data-bot-act="restart">↺ '+esc(botText("botStartOver"))+'</button>');
+      return;
+    }
+    bot.plan = plan;
+    botSay(botResultHTML(plan));
+    botSetInput('<button type="button" class="btn btn-teal btn-block" data-bot-act="add-plan">🧳 '+esc(botText("botAddToPlanner"))+'</button>'
+      + '<button type="button" class="btn btn-ghost btn-block" data-bot-act="restart" style="margin-top:6px">↺ '+esc(botText("botStartOver"))+'</button>');
+  }, 600);
+}
+function botAddToPlanner(){
+  const plan = bot.plan; if(!plan) return;
+  plan.placeIds.forEach(function(id){ tripSel.add(id); });
+  LS.set("tripSel", [...tripSel]);
+  toast(t("botAdded"));
+  location.hash = "#/planner";
+  setTimeout(function(){ try{ buildPlan(); }catch(e){} }, 150);
+}
+function botSetLang(code){
+  if(!LANGS.some(function(x){ return x.code===code; })) code = "en";
+  lang = code; LS.set("lang", code);
+  applyLang();
+  applyI18nStatic();
+  applySettings();
+  render();
+  const bt = document.getElementById("bot-title"); if(bt) bt.textContent = t("botTitle");
+  const fab = document.getElementById("bot-fab"); if(fab) fab.title = t("botTitle");
+}
+function botPanelClick(e){
+  const el = e.target && e.target.closest ? e.target.closest("[data-bot-act]") : null;
+  if(!el) return;
+  const act = el.getAttribute("data-bot-act");
+  const val = el.getAttribute("data-bot-val");
+  if(act==="lang"){
+    const l = langDef(val);
+    botSay(esc(l.native||l.name), "user");
+    botSetLang(val);
+    botTypingThen(botAskDays, 300);
   }
-  const avg = places.length? Math.round(places.reduce((s,p)=>s+avgRating(p),0)/places.length*10)/10 : 0;
-  const totalRev = places.reduce((s,p)=>s+totalReviews(p),0);
-  const topCatId = Object.entries(catClicks).sort((a,b)=>b[1]-a[1])[0];
-  const topCatName = topCatId? L(catOf(topCatId[0]).name) : "—";
-  const featCount = places.filter(isFeatured).length;
-  const commission = Math.round(bookings.reduce((s,b)=>s+b.amount,0)*0.10);
-  const activePartners = (partners||[]).filter(x=>x.status==="active").length;
-  const subs = (window.MG_SERVICES||[]).length; // restaurants & shops on the map
-  const maxClick = Math.max(1, ...Object.values(catClicks));
-  const allRatings = [];
-  Object.entries(ratings).forEach(([pid, arr])=>arr.forEach(r=>allRatings.push({pid, ...r})));
-  let html = '<div class="wrap"><section class="section"><h2>📊 '+t("adminTitle")+'</h2>'
-    + '<div class="stat-grid">'
-    + '<div class="stat-card"><b>'+places.length+'</b><span>'+t("totalPlaces")+'</span></div>'
-    + '<div class="stat-card"><b>'+avg+' ★</b><span>'+t("avgRating")+'</span></div>'
-    + '<div class="stat-card"><b>'+fmt(totalRev)+'</b><span>'+t("totalReviews")+'</span></div>'
-    + '<div class="stat-card"><b>'+esc(topCatName)+'</b><span>'+t("topCat")+'</span></div>'
-    + '</div>'
-    + '<div class="panel"><h2>📈 '+t("catDemand")+'</h2>'
-    + (window.MG_CATEGORIES||[]).map(c=>{
-        const n = catClicks[c.id]||0;
-        return '<div class="bar-row"><label>'+c.icon+' '+esc(L(c.name))+'</label><div class="bar"><i style="width:'+Math.round(n/maxClick*100)+'%"></i></div><span>'+fmt(n)+'</span></div>';
-      }).join("") + '</div>'
-    + '<div class="panel"><h2>💰 '+t("revenue")+'</h2><div class="rev-grid">'
-    + '<div class="rev-card"><b>'+featCount+' ⭐</b><span>'+t("revFeatured")+'</span></div>'
-    + '<div class="rev-card"><b>'+fmt(commission)+' '+t("egp")+'</b><span>'+t("revCommission")+' — '+bookings.length+' '+t("bookings")+'</span></div>'
-    + '<div class="rev-card"><b>'+subs+'</b><span>'+t("revSubs")+'</span></div>'
-    + '<div class="rev-card"><b>'+activePartners+'</b><span>'+t("revPartners")+'</span></div>'
-    + '</div></div>'
-    + '<div class="panel"><h2>🤝 '+t("partners")+'</h2>'
-    + (partners||[]).map((pt,i)=>'<div class="partner-row"><div><b>'+esc(L(pt.name))+'</b> <span class="muted small">'+esc(pt.type)+'</span> <span class="pill '+(pt.status==="active"?"":"pending")+'">'+esc(pt.status)+'</span></div><button class="btn btn-sm btn-danger" onclick="MG.delPartner('+i+')">'+t("del")+'</button></div>').join("")
-    + '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><input id="pt-name" placeholder="'+esc(t("partnerName"))+'" style="flex:1;min-width:180px">'
-    + '<select id="pt-type" style="width:auto"><option value="authority">authority</option><option value="hotel">hotel</option><option value="agency">agency</option><option value="transport">transport</option></select>'
-    + '<button class="btn btn-teal" onclick="MG.addPartner()">＋ '+t("addPartner")+'</button></div></div>'
-    + '<div class="panel"><h2>⭐ '+t("reviewsList")+'</h2>'
-    + (allRatings.length? allRatings.slice(-10).reverse().map(r=>{ const p=getPlace(r.pid); return '<div class="review-box"><b>'+esc(p?L(p.name):r.pid)+'</b> <span class="stars">'+stars(r.stars)+'</span><div>'+esc(r.comment||"")+'</div></div>'; }).join("") : '<p class="muted">'+t("noReviews")+'</p>')
-    + '</div>'
-    + '<div class="panel"><h2>🗂 '+t("managePlaces")+'</h2>'
-    + '<button class="btn btn-teal" onclick="MG.editPlace(\'\')">＋ '+t("addPlace")+'</button>'
-    + '<div style="overflow:auto;margin-top:12px"><table class="admin"><tr><th>'+t("placeNameAr")+'</th><th>'+t("category")+'</th><th>'+t("city")+'</th><th>'+t("priceEg")+'</th><th>⭐</th><th></th></tr>'
-    + places.map(p=>'<tr><td><b>'+esc(L(p.name))+'</b>'+(isFeatured(p)?' <span class="pill paid">⭐</span>':"")+'</td><td>'+esc(catOf(p.cat)?L(catOf(p.cat).name):p.cat)+'</td><td>'+esc(L(p.city))+'</td><td>'+fmt(p.priceEg)+'</td><td>'+avgRating(p)+'</td>'
-      + '<td style="white-space:nowrap"><button class="btn btn-sm btn-ghost" onclick="MG.editPlace(\''+p.id+'\')">'+t("edit")+'</button> '
-      + '<button class="btn btn-sm btn-ghost" onclick="MG.toggleFeatured(\''+p.id+'\')">'+(isFeatured(p)?"★":"☆")+'</button> '
-      + '<button class="btn btn-sm btn-danger" onclick="MG.delPlace(\''+p.id+'\')">'+t("del")+'</button></td></tr>').join("")
-    + '</table></div></div>'
-    + '<div class="panel" id="edit-panel" style="display:none"><h2 id="edit-title"></h2><div class="form-grid">'
-    + '<div><label>'+t("placeNameAr")+'</label><input id="e-name-ar"></div>'
-    + '<div><label>'+t("placeNameEn")+'</label><input id="e-name-en"></div>'
-    + '<div><label>'+t("city")+'</label><input id="e-city"></div>'
-    + '<div><label>'+t("category")+'</label><select id="e-cat">'+(window.MG_CATEGORIES||[]).map(c=>'<option value="'+c.id+'">'+esc(L(c.name))+'</option>').join("")+'</select></div>'
-    + '<div><label>'+t("priceEg")+'</label><input id="e-price" type="number" min="0" value="0"></div>'
-    + '<div><label>'+t("featuredPaid")+'</label><select id="e-feat"><option value="0">No</option><option value="1">Yes ⭐</option></select></div>'
-    + '</div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-teal" onclick="MG.savePlace()">'+t("save")+'</button>'
-    + '<button class="btn btn-ghost" onclick="document.getElementById(\'edit-panel\').style.display=\'none\'">'+t("cancel")+'</button></div></div>'
-    + '</section></div>';
-  $("#view").innerHTML = html;
-}
-function adminLogin(){
-  const v = ($("#admin-pass").value||"").trim();
-  if(v==="admin123"){ adminAuthed=true; renderAdmin(); }
-  else { $("#admin-err").textContent = t("wrongPass"); }
-}
-function editPlace(id){
-  editingId = id||null;
-  const p = id? getPlace(id) : null;
-  $("#edit-panel").style.display="block";
-  $("#edit-title").textContent = p? t("edit")+" — "+L(p.name) : t("addPlace");
-  $("#e-name-ar").value = p? p.name.ar : "";
-  $("#e-name-en").value = p? p.name.en : "";
-  $("#e-city").value = p? p.city.ar : "";
-  $("#e-cat").value = p? p.cat : "cultural";
-  $("#e-price").value = p? p.priceEg : 0;
-  $("#e-feat").value = (p&&isFeatured(p))? "1":"0";
-  var _ep = $("#edit-panel"); if(_ep && _ep.scrollIntoView) _ep.scrollIntoView({behavior:"smooth"});
-}
-function savePlace(){
-  const nameAr = $("#e-name-ar").value.trim(), nameEn = $("#e-name-en").value.trim()||nameAr;
-  const city = $("#e-city").value.trim()||"القاهرة";
-  if(!nameAr){ toast(t("placeNameAr")); return; }
-  const feat = $("#e-feat").value==="1";
-  if(editingId){
-    const p = getPlace(editingId);
-    p.name.ar=nameAr; p.name.en=nameEn; p.city.ar=city; p.city.en=city; p.cat=$("#e-cat").value; p.priceEg=+$("#e-price").value||0; p.featured=feat;
-  } else {
-    const id = "custom-"+Date.now();
-    places.push({ id, cat:$("#e-cat").value, featured:feat, rating:4.5, reviews:0,
-      priceEg:+$("#e-price").value||0, priceForeign:(+$("#e-price").value||0)*2, priceStudent:0, priceChild:0,
-      name:{ar:nameAr,en:nameEn}, city:{ar:city,en:city}, gov:{ar:city,en:city},
-      hours:{ar:"يومياً 9 ص – 5 م",en:"Daily 9 AM – 5 PM"}, duration:{ar:"ساعتان",en:"2 hours"}, season:{ar:"طوال العام",en:"All year"},
-      desc:{ar:"مكان أضيف من لوحة الإدارة.",en:"Place added from the admin dashboard."},
-      transport:{ar:"تاكسي أو أوبر.",en:"Taxi or Uber."}, nearby:{ar:[],en:[]} });
+  else if(act==="continue"){
+    botSay(esc(botText("botContinue")), "user");
+    botTypingThen(botAskDays, 300);
   }
-  savePlacesOverride(); toast(t("placeSaved")); renderAdmin();
+  else if(act==="days"){
+    botSay(esc(val+" "+botText("botDays")), "user");
+    bot.answers.days = +val;
+    botTypingThen(botAskBudget, 300);
+  }
+  else if(act==="budget"){
+    botSay(esc(botText("botBudget"+cap(val))), "user");
+    bot.answers.budget = val;
+    botTypingThen(botAskVisitor, 300);
+  }
+  else if(act==="visitor"){
+    botSay(esc(botText(val==="eg"?"botVisitorEg":"botVisitorForeign")), "user");
+    bot.answers.visitor = val;
+    botTypingThen(botAskTypes, 300);
+  }
+  else if(act==="types-done"){
+    const sel = [];
+    document.querySelectorAll("#bot-panel input[data-bot-type]:checked").forEach(function(cb){ sel.push(cb.getAttribute("data-bot-type")); });
+    if(!sel.length){ botSay(esc(botText("botQTypes"))); return; }
+    bot.answers.types = sel;
+    const names = sel.map(function(id){ const c = catOf(id); return c ? L(c.name) : id; }).join("، ");
+    botSay(esc(names), "user");
+    botTypingThen(botAskCity, 300);
+  }
+  else if(act==="city-go"){
+    const selEl = document.getElementById("bot-city");
+    const v = selEl ? selEl.value : "any";
+    bot.answers.city = v;
+    let label = botText("botCityAny");
+    if(v!=="any"){
+      const p = places.find(function(x){ return x.city.ar===v; });
+      if(p) label = L(p.city);
+    }
+    botSay(esc(label), "user");
+    botTypingThen(botAskGroup, 300);
+  }
+  else if(act==="group"){
+    botSay(esc(botText("botGroup"+cap(val))), "user");
+    bot.answers.group = val;
+    botSay(esc(botText("botGenerating")));
+    botGenerate();
+  }
+  else if(act==="add-plan"){ botAddToPlanner(); }
+  else if(act==="restart"){ botStart(); }
 }
-function delPlace(id){
-  if(!confirm(t("confirmDel"))) return;
-  places = places.filter(p=>p.id!==id);
-  savePlacesOverride(); toast(t("placeDeleted")); renderAdmin();
-}
-function toggleFeatured(id){
-  const p = getPlace(id); if(!p) return;
-  p.featured = !isFeatured(p);
-  savePlacesOverride(); renderAdmin();
-}
-function addPartner(){
-  const name = ($("#pt-name").value||"").trim(); if(!name) return;
-  partners.push({id:"p"+Date.now(), type:$("#pt-type").value, status:"pending", name:{ar:name,en:name}});
-  LS.set("partners", partners); renderAdmin();
-}
-function delPartner(i){ partners.splice(i,1); LS.set("partners", partners); renderAdmin(); }
 
 /* ---------- boot ---------- */
 function render(){ route(); }
 function boot(){
-  places = seedPlaces();
-  if(!partners){ partners = (window.MG_PARTNERS_SEED||[]).map(p=>({...p})); LS.set("partners", partners); }
+  seedData();
+  buildLangButtons();
   if(!lang){
     document.documentElement.lang="ar"; document.documentElement.dir="rtl";
-    $("#lang-screen").classList.remove("hidden");
-    $("#app").classList.add("hidden");
+    const ls = $("#lang-screen"); if(ls) ls.classList.remove("hidden");
+    const app = $("#app"); if(app) app.classList.add("hidden");
     return;
   }
-  document.documentElement.lang = lang;
-  document.documentElement.dir = lang==="ar"?"rtl":"ltr";
-  $("#lang-label").textContent = lang==="ar"?"العربية":"English";
-  $("#lang-screen").classList.add("hidden");
-  $("#app").classList.remove("hidden");
+  applyLang();
+  const ls = $("#lang-screen"); if(ls) ls.classList.add("hidden");
+  const app = $("#app"); if(app) app.classList.remove("hidden");
   applyI18nStatic();
+  applySettings();
   initFirebase();
   render();
+  mountBot();
 }
 window.MG_t = k => t(k);
 return {
   boot, setLang, showLangScreen, toggleMenu, toggleFav, toggleTripSel: toggleTrip,
   openCat, searchHome, setRate, submitRating, bookTicket, buildPlan, savePlan, delPlan,
-  adminLogin, editPlace, savePlace, delPlace, toggleFeatured, addPartner, delPartner
+  subscribePlan, toggleAdVideo, botToggle, botStart, botAddToPlanner,
+  _bot: ()=>bot, _botConfig: botConfig, _botGenerate: botGeneratePlan, _botPacking: botPackingFor,
+  _setAds: (a)=>{ ads = a || []; },
+  _state: ()=>({ places, services, categories, ads, settings, lang, fdb: !!fdb })
 };
 })();
-/* boot immediately (script is at end of body) */
 window.MG.boot();

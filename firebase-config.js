@@ -1,13 +1,15 @@
-/* MasrGuide — Firebase config
-   The app works fully WITHOUT Firebase (seed data + localStorage).
-   To enable cloud sync, create a Firebase project, enable Firestore,
-   and paste your web app config below, replacing the placeholder values.
-   Places then sync with the Firestore collection "places". */
+/* MasrGuide v2 — Firebase config (project: al-falaky-erp, shared with the ERP).
+   These are public client keys (same as the ERP web app uses) — they are NOT
+   secrets. Firestore rules (mg_* collections) allow public READ of published
+   content and restrict WRITE to admins (see firestore-mg-rules.txt).
+   The app works fully WITHOUT Firebase: bundled data-v2.js + localStorage. */
 window.MG_FIREBASE_CONFIG = {
-  apiKey: "PASTE_YOUR_API_KEY",
-  authDomain: "PASTE_YOUR_PROJECT.firebaseapp.com",
-  projectId: "PASTE_YOUR_PROJECT_ID",
-  storageBucket: "PASTE_YOUR_PROJECT.appspot.com",
-  messagingSenderId: "PASTE_YOUR_SENDER_ID",
-  appId: "PASTE_YOUR_APP_ID"
+  apiKey: "AIzaSyAwjkKIi1IhOuKaMSFc9FdF5nT5adFuHG0",
+  authDomain: "al-falaky-erp.firebaseapp.com",
+  projectId: "al-falaky-erp",
+  storageBucket: "al-falaky-erp.firebasestorage.app",
+  messagingSenderId: "36476864001",
+  appId: "1:36476864001:web:9e105f9dd07acfa74ee200"
 };
+/* Admin site: https://mohamed8elfalaky.github.io/masrguide-admin/ */
+window.MG_ADMIN_URL = "https://mohamed8elfalaky.github.io/masrguide-admin/";

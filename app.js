@@ -314,9 +314,161 @@ function toast(msg){
   el.textContent = msg; el.classList.remove("hidden");
   clearTimeout(toast._t); toast._t = setTimeout(()=>el.classList.add("hidden"), 2600);
 }
-function mapsUrl(p){
-  if(p.lat!=null && p.lng!=null) return "https://www.google.com/maps/search/?api=1&query="+p.lat+","+p.lng;
-  return "https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(placeText(p,"name")+" "+L(p.city));
+/* ============================================================================
+   MasrGuide — DIRECTIONS patch (v2.2 follow-up, NOT yet applied)
+   ----------------------------------------------------------------------------
+   HOW TO APPLY: see directions-PATCH-NOTES.md next to this file. It lists
+   6 edits with EXACT anchors (grep-verified against public/app.js as it
+   stood on 2026-11-28 ~01:40 EET — the file already contains the v2.2
+   hero changes; the parent re-verifies every anchor before applying).
+   This file is the NEW CODE only. Nothing in it is live until applied.
+
+   What it adds:
+   1. mapsUrl(item) — REPLACES the old one (which always built a Google
+      search URL). Verified coords -> directions URL (Google Maps dir, or
+      Apple Maps daddr on iOS). Approximate / no coords -> search URL by
+      name+city (Google Maps search, or Apple Maps ?q= on iOS), labelled
+      "الموقع تقريبي". An admin-set mapsLink override wins over everything.
+   2. directionsBtn(item) — the "الاتجاهات" button + approx label.
+   3. renderNearbyMap(place) — a Leaflet map of nearby services WITH coords
+      on the place page (gold pin = verified, grey pin = approximate,
+      brown pin = the place itself), reusing loadLeaflet() +
+      renderSchematicMap() as the offline fallback. Services without
+      coords stay in the list below the map, with no pin.
+   4. Buttons on: place cards (placeCard + featuredCard), the place
+      detail page (replaces the old mapLink button), and every nearby
+      service row.
+
+   Data contract (from coords-update.json, merged into data-v2.js):
+   places/services may carry: lat, lng, coordsVerified
+   ("verified" | "approximate" | "none"), coordsSource, address, mapsLink.
+   NOTHING is hardcoded: every link derives from these fields.
+   ========================================================================== */
+
+/* ---------- directions i18n (3 keys x 11 languages) ----------
+   These keys do NOT exist in i18n-v2.js yet (checked: only "mapLink"
+   exists, which says "View on Google Maps" and is wrong on iOS).
+   t2() prefers the bundled I18N table if the key is ever added there,
+   and falls back to this table. */
+var MG_DIRECTIONS_I18N = {
+  directions:     {ar:"الاتجاهات", en:"Directions", fr:"Itinéraire", de:"Route", es:"Cómo llegar", it:"Indicazioni", ru:"Маршрут", zh:"导航", ja:"経路", tr:"Yol Tarifi", pt:"Direções"},
+  approxLocation: {ar:"الموقع تقريبي", en:"Approximate location", fr:"Emplacement approximatif", de:"Ungefährer Standort", es:"Ubicación aproximada", it:"Posizione approssimativa", ru:"Приблизительное местоположение", zh:"大概位置", ja:"おおよその場所", tr:"Yaklaşık konum", pt:"Localização aproximada"},
+  nearbyMap:      {ar:"خريطة الخدمات القريبة", en:"Nearby services map", fr:"Carte des services à proximité", de:"Karte der Dienste in der Nähe", es:"Mapa de servicios cercanos", it:"Mappa dei servizi vicini", ru:"Карта ближайших услуг", zh:"附近服务地图", ja:"近くのサービス地図", tr:"Yakındaki hizmetler haritası", pt:"Mapa de serviços próximos"}
+};
+function t2(k){
+  if(I18N[lang] && I18N[lang][k]) return I18N[lang][k];
+  var row = MG_DIRECTIONS_I18N[k];
+  if(!row) return k;
+  return row[lang] || row.en || k;
+}
+
+/* ---------- device detection: Apple Maps on iOS, Google Maps elsewhere ---------- */
+function isIOS(){
+  try{
+    if(/iPad|iPhone|iPod/.test(navigator.userAgent)) return true;
+    /* iPadOS 13+ reports as MacIntel; touch points tell it apart. */
+    if(navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) return true;
+  }catch(e){}
+  return false;
+}
+
+/* ---------- name / city helpers (places have {ar,en} objects, services
+   have name {ar,en} but city as a plain string) ---------- */
+function itemName(it){
+  if(!it) return "";
+  if(it.name && typeof it.name === "object") return L(it.name) || it.name.en || it.name.ar || "";
+  return it.name || "";
+}
+function itemCity(it){
+  if(!it) return "";
+  if(it.city && typeof it.city === "object") return L(it.city);
+  return it.city || "";
+}
+
+/* ---------- mapsUrl: REPLACES the old function (app.js ~line 317) ----------
+   Verified coords  -> directions URL with lat,lng.
+   Approximate/none -> search URL by name+city (never the approximate
+   coords — the owner requires a search link when coords are unconfirmed).
+   mapsLink (set from the admin) overrides everything. */
+function mapsUrl(it){
+  if(!it) return "#";
+  if(it.mapsLink && String(it.mapsLink).trim()) return String(it.mapsLink).trim();
+  var ios = isIOS();
+  var hasVerifiedCoords = (it.lat != null && it.lng != null && it.coordsVerified === "verified");
+  if(hasVerifiedCoords){
+    var dest = it.lat + "," + it.lng;
+    return ios
+      ? "https://maps.apple.com/?daddr=" + dest
+      : "https://www.google.com/maps/dir/?api=1&destination=" + dest;
+  }
+  var q = encodeURIComponent((itemName(it) + ", " + itemCity(it)).trim() || "Egypt");
+  return ios
+    ? "https://maps.apple.com/?q=" + q
+    : "https://www.google.com/maps/search/?api=1&query=" + q;
+}
+
+/* Is this link a directions link (verified coords) or a search link? */
+function isDirectionsLink(it){
+  if(!it) return false;
+  if(it.mapsLink && String(it.mapsLink).trim()) return true; /* admin override: trusted */
+  return (it.lat != null && it.lng != null && it.coordsVerified === "verified");
+}
+
+/* ---------- the "الاتجاهات" button (+ "الموقع تقريبي" label when the
+   link is a search link). cls: extra button classes, e.g. "btn-sm". ---------- */
+function directionsBtn(it, cls){
+  var label = '<a class="btn btn-ghost ' + (cls || "") + '" target="_blank" rel="noopener" href="' + esc(mapsUrl(it)) + '" onclick="event.stopPropagation()">🧭 ' + esc(t2("directions")) + '</a>';
+  if(!isDirectionsLink(it)){
+    label += ' <span class="muted small dir-approx">📍 ' + esc(t2("approxLocation")) + '</span>';
+  }
+  return label;
+}
+
+/* ---------- nearby-services map (place page) ----------
+   Pins only services WITH coords (verified gold, approximate grey);
+   the place itself is the brown pin. Services without coords are NOT
+   on the map — they stay in the list below it, with a directions
+   search link. Reuses the existing loadLeaflet() + renderSchematicMap()
+   pattern (schematic first, Leaflet upgrades when loaded). */
+function renderNearbyMap(p){
+  var shell = document.getElementById("nearby-map-shell");
+  if(!shell || !p) return;
+  var svcs = servicesNear(p).filter(function(s){ return s.lat != null && s.lng != null; });
+  if(p.lat == null || p.lng == null){
+    if(!svcs.length){ shell.style.display = "none"; return; }
+  }
+  /* stops for the schematic: the place first, then the services. */
+  var stops = [];
+  if(p.lat != null && p.lng != null) stops.push({ lat: p.lat, lng: p.lng, name: p.name, _place: true, coordsVerified: p.coordsVerified });
+  svcs.forEach(function(s){ stops.push({ lat: s.lat, lng: s.lng, name: s.name, coordsVerified: s.coordsVerified }); });
+  if(!stops.length){ shell.style.display = "none"; return; }
+  renderSchematicMap(shell, stops, "mapLoading");
+  loadLeaflet().then(function(ok){
+    var shellNow = document.getElementById("nearby-map-shell");
+    if(!shellNow) return;
+    if(!ok || !window.L){ renderSchematicMap(shellNow, stops, "mapNote"); return; }
+    shellNow.innerHTML = '<div id="nearby-map" style="height:340px"></div>';
+    var el = document.getElementById("nearby-map");
+    if(!el) return;
+    try{
+      var map = window.L.map(el, { scrollWheelZoom: false }).setView([stops[0].lat, stops[0].lng], 13);
+      window.L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+      }).addTo(map);
+      var latlngs = [];
+      stops.forEach(function(st, i){
+        var color = st._place ? "#5b3a1e" : (st.coordsVerified === "verified" ? "#c9a227" : "#9ca3af");
+        var icon = window.L.divIcon({ className: "", html: '<div class="map-pin" style="background:' + color + ';color:#fff;width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:900;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)">' + (st._place ? "📍" : (i)) + '</div>', iconSize: [28, 28], iconAnchor: [14, 14] });
+        var nm = (st.name && typeof st.name === "object") ? L(st.name) : (st.name || "");
+        var marker = window.L.marker([st.lat, st.lng], { icon }).addTo(map);
+        marker.bindPopup(esc(nm));
+        latlngs.push([st.lat, st.lng]);
+      });
+      if(latlngs.length > 1) map.fitBounds(window.L.latLngBounds(latlngs).pad(0.25));
+      el.setAttribute("data-leaflet", "1");
+    }catch(e){ renderSchematicMap(shellNow, stops, "mapNote"); }
+  });
 }
 
 /* ---------- photos ---------- */
@@ -550,7 +702,7 @@ function placeCard(p){
     + (r!=null ? '<span class="stars">'+stars(r)+' '+r+'</span><span>('+fmt(totalReviews(p))+')</span>' : '<span class="muted">'+t("notAvailable")+'</span>')
     + '</div>'
     + '<div class="place-meta"><span class="price">'+priceLabel(p)+'</span></div>'
-    + '<div class="place-actions"><button class="btn btn-teal" type="button">'+t("details")+'</button>'
+    + '<div class="place-actions"><button class="btn btn-teal" type="button">'+t("details")+'</button>' + directionsBtn(p)
     + '<button class="heart '+(favs.has(p.id)?"on":"")+'" type="button" onclick="event.stopPropagation();MG.toggleFav(\''+p.id+'\')">♥</button></div>'
     + '</div></article>';
 }
@@ -618,7 +770,7 @@ function featuredCard(p){
     + img + '<div class="feat-grad"></div>'
     + '<button class="feat-heart '+(favs.has(p.id)?"on":"")+'" type="button" aria-label="♥" onclick="event.stopPropagation();MG.toggleFav(\''+p.id+'\')">♥</button>'
     + (r!=null ? '<span class="feat-rating"><span class="star">★</span> '+r.toFixed(1)+'</span>' : "")
-    + '<div class="feat-info"><h3>'+esc(placeText(p,"name"))+'</h3><p>📍 '+esc(L(p.city))+'</p></div>'
+    + '<div class="feat-info"><h3>'+esc(placeText(p,"name"))+'</h3><p>📍 '+esc(L(p.city))+'</p><div style="margin-top:6px">'+directionsBtn(p)+'</div></div>'
     + '</article>';
 }
 /* Planner banner art: an ORIGINAL inline SVG map (roads, red pin, plane) —
@@ -789,7 +941,7 @@ function renderPlace(id){
     const items = svcs.filter(s=>s.type===type);
     if(!items.length) return "";
     return '<h3>'+icon+' '+label+'</h3>' + items.map(s=>
-      '<div class="svc-card"><b>'+esc(L(s.name))+'</b><div class="muted small">📍 '+esc(s.dist||"")+(s.rating!=null?' • '+stars(s.rating)+' '+s.rating:"")+' • '+esc(L(s.hours))+'</div></div>'
+      '<div class="svc-card"><b>'+esc(L(s.name))+'</b><div class="muted small">📍 '+esc(s.dist||"")+(s.rating!=null?' • '+stars(s.rating)+' '+s.rating:"")+' • '+esc(L(s.hours))+(s.address?' • '+esc(s.address):"")+'</div><div style="margin-top:6px">'+directionsBtn(s,"btn-sm")+'</div></div>'
     ).join("");
   };
   const gallery = ph.length
@@ -812,7 +964,7 @@ function renderPlace(id){
     + '<button class="btn btn-teal" onclick="MG.toggleTripSel(\''+p.id+'\')">'+(tripSel.has(p.id)?"✓ ":"＋ ")+t("addTrip")+'</button>'
     + '<button class="btn" onclick="MG.bookTicket(\''+p.id+'\')">🎟 '+t("bookTicket")+'</button>'
     + '<button class="heart '+(favs.has(p.id)?"on":"")+'" onclick="MG.toggleFav(\''+p.id+'\')">♥</button>'
-    + '<a class="btn btn-ghost" target="_blank" rel="noopener" href="'+mapsUrl(p)+'">🗺 '+t("mapLink")+'</a>'
+    + directionsBtn(p)
     + ((p.lat!=null && p.lng!=null)?' <span class="muted small">📍 '+p.lat+', '+p.lng+'</span>':"")
     + '</div>'
     + gallery
@@ -828,6 +980,7 @@ function renderPlace(id){
     + '<p class="muted small">'+t("pricesApprox")+(p.source? ' • '+t("dataSource")+' '+esc(p.source) : "")+(meta.dataUpdated? ' • '+t("lastUpdated")+' '+esc(meta.dataUpdated) : "")+'</p>'
     + '<h2 style="margin-top:18px">🛣 '+t("routes")+'</h2>'
     + (routes.length? routes.map(rt=>'<div class="route-card"><div><span class="route-mode">'+esc(L(rt.mode))+'</span><div class="muted small">'+t("from")+': '+esc(L(rt.from))+' • '+t("time")+': '+esc(L(rt.time))+'</div></div><span class="route-cost">'+esc(rt.cost)+'</span></div>').join("") : '<p class="muted">'+t("notAvailable")+'</p>')
+    + '<h2 style="margin-top:18px">🗺 '+t2("nearbyMap")+'</h2><div class="map-shell" id="nearby-map-shell"></div>'
     + '<h2 style="margin-top:18px">📍 '+t("nearby")+'</h2><div class="svc-grid">'
     + svcBlock("restaurant","🍽",t("restaurants")) + svcBlock("hotel","🏨",t("hotels")) + svcBlock("market","🛒",t("markets")) + svcBlock("pharmacy","💊",t("pharmacies"))
     + '</div>'
@@ -844,6 +997,7 @@ function renderPlace(id){
   $("#view").innerHTML = html;
   try{ window.scrollTo(0,0); }catch(e){}
   observeAds();
+  renderNearbyMap(p);
 }
 function setRate(n){
   _rate = n;

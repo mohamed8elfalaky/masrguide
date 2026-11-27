@@ -286,6 +286,9 @@ table.tickets th{background:var(--brown-2);color:#fff}
 .map-shell .leaflet-container{height:340px;width:100%;z-index:1}
 .map-schematic{width:100%;height:340px;display:block}
 .map-note{position:absolute;bottom:8px;inset-inline-start:8px;z-index:5;background:rgba(255,255,255,.9);color:var(--muted);font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px}
+/* directions patch: keep the approx label on one line; small buttons in service rows / featured cards */
+.dir-approx{white-space:nowrap}
+.svc-card .btn-sm,.feat-info .btn{font-size:12px;padding:4px 10px}
 .stops-sheet{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-top:-14px;position:relative;z-index:2}
 .stops-sheet h2{font-size:20px;margin:0}
 .stops-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}

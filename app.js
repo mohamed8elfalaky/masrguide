@@ -409,11 +409,11 @@ function renderPlanner(){
     + '<div><label>'+t("travelers")+'</label><input id="pl-trav" type="number" min="1" max="20" value="2"></div>'
     + '<div><label>'+t("visitorType")+'</label><select id="pl-vis"><option value="eg">'+t("eg")+'</option><option value="foreign">'+t("foreign")+'</option></select></div>'
     + '</div><div style="margin-top:14px"><label style="font-weight:700">'+t("choosePlaces")+' (<span id="pick-count">'+tripSel.size+' ✓</span>)</label>'
-    + '<div class="pick-list">'
+    + '<div class="pick-list" id="pick-list">'
     + (window.MG_CATEGORIES||[]).map(c=>{
         const items = places.filter(p=>p.cat===c.id);
         return '<div><b>'+c.icon+' '+esc(L(c.name))+'</b>'+items.map(p=>
-          '<label class="pick-item"><input type="checkbox" data-pid="'+p.id+'" '+(tripSel.has(p.id)?"checked":"")+' onchange="MG.toggleTripSel(\''+p.id+'\')"> <span>'+esc(L(p.name))+' — '+esc(L(p.city))+'</span></label>'
+          '<label class="pick-item"><input type="checkbox" data-pid="'+p.id+'" '+(tripSel.has(p.id)?"checked":"")+'><span>'+esc(L(p.name))+' — '+esc(L(p.city))+'</span></label>'
         ).join("")+'</div>';
       }).join("")
     + '</div></div>'
@@ -423,6 +423,20 @@ function renderPlanner(){
     + (plans.length? plans.map((pl,i)=>'<div class="partner-row"><div><b>'+esc(pl.title)+'</b><div class="muted small">'+esc(pl.typeName)+' • '+pl.days+' '+t("days")+' • '+fmt(pl.total)+' '+t("egp")+'</div></div><button class="btn btn-sm btn-danger" onclick="MG.delPlan('+i+')">'+t("del")+'</button></div>').join("") : '<p class="muted">'+t("noPlans")+'</p>')
     + '</div></div></section></div>';
   $("#view").innerHTML = html;
+  /* v1.2: checkbox state is bound by event delegation on the list itself,
+     not by inline onchange — so a tick always reaches the state, and the
+     counter is updated from the real Set. */
+  var plEl = $("#pick-list");
+  if(plEl) plEl.addEventListener("change", function(e){
+    var cb = e.target && e.target.closest ? e.target.closest("input[type=checkbox][data-pid]") : null;
+    if(!cb) return;
+    var id = cb.dataset.pid;
+    if(cb.checked) tripSel.add(id); else tripSel.delete(id);
+    LS.set("tripSel", [...tripSel]);
+    var pc = document.getElementById("pick-count");
+    if(pc) pc.textContent = tripSel.size + " ✓";
+  });
+  return;
 }
 function buildPlan(){
   const type = $("#pl-type").value;
@@ -431,17 +445,21 @@ function buildPlan(){
   const vis = $("#pl-vis").value;
   const sel = places.filter(p=>tripSel.has(p.id));
   if(!sel.length){ toast(t("choosePlaces")); return; }
-  /* auto-organise: group by governorate (distance), then order by rating; max 3 places/day */
+  /* auto-organise by governorate: one governorate per day (a group with
+     more than 3 places spans consecutive days); leftover days are free.
+     If there are more day-chunks than days, extras merge into the last day
+     and the day title lists every governorate it contains. */
   const groups = {};
-  sel.forEach(p=>{ (groups[L(p.gov)] = groups[L(p.gov)]||[]).push(p); });
-  const ordered = Object.values(groups).flatMap(g=>g.sort((a,b)=>avgRating(b)-avgRating(a)));
+  sel.forEach(p=>{ const g=L(p.gov); (groups[g]=groups[g]||[]).push(p); });
+  /* keep groups in itinerary order (Cairo/Giza first, then south) — do not
+     re-sort groups by rating, or Luxor would jump ahead of Cairo. */
+  const groupList = Object.values(groups)
+    .map(g=>g.sort((a,b)=>avgRating(b)-avgRating(a)));
   const perDay = 3;
   const dayLists = [];
-  for(let d=0; d<days; d++){
-    dayLists.push(ordered.slice(d*perDay, (d+1)*perDay));
-  }
-  const extra = ordered.slice(days*perDay);
-  extra.forEach((p,i)=>dayLists[i%dayLists.length].push(p));
+  groupList.forEach(g=>{ for(let i=0;i<g.length;i+=perDay) dayLists.push(g.slice(i,i+perDay)); });
+  while(dayLists.length<days) dayLists.push([]);
+  while(dayLists.length>days){ const ex=dayLists.pop(); dayLists[dayLists.length-1].push(...ex); }
   const priceOf = p => vis==="foreign" ? (p.priceForeign||0) : (p.priceEg||0);
   const total = sel.reduce((s,p)=>s+priceOf(p),0)*trav;
   const typeName = L((window.MG_TRIP_TYPES||[]).find(x=>x.id===type).name);
@@ -450,7 +468,7 @@ function buildPlan(){
   const title = typeName+" — "+sel.length+" "+t("places");
   const out = '<div class="panel"><h2>✅ '+t("planReady")+' — '+esc(title)+'</h2>'
     + '<p><b>'+t("totalTickets")+': '+fmt(total)+' '+t("egp")+'</b> <span class="muted">('+trav+' × '+t("perPerson")+')</span></p>'
-    + dayLists.map((list,i)=> '<div class="day-plan"><h4>📅 '+t("day")+' '+(i+1)+(list.length?' — '+esc(list.map(p=>L(p.gov))[0]||""):"")+'</h4>'
+    + dayLists.map((list,i)=> '<div class="day-plan"><h4>📅 '+t("day")+' '+(i+1)+(list.length?' — '+esc([...new Set(list.map(p=>L(p.gov)))].join(" + ")):"")+'</h4>'
         + (list.length? list.map(p=>'<div>• <a href="#/place/'+p.id+'">'+esc(L(p.name))+'</a> — '+esc(L(p.city))+' • '+esc(L(p.duration))+' • '+(priceOf(p)?fmt(priceOf(p))+" "+t("egp"):t("free"))+'</div>').join("") : '<div class="muted">🌴 '+t("freeDay")+'</div>') + '</div>').join("")
     + '<h3>🎒 '+t("packing")+' <span class="muted small">('+esc(typeName)+' + '+cats.map(c=>esc(L(catOf(c).name))).join("، ")+')</span></h3>'
     + '<ul class="pack-list">'+pack.map(x=>'<li>☑ '+esc(x)+'</li>').join("")+'</ul>'

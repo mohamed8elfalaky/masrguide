@@ -238,6 +238,7 @@ async function loadFromFirestore(){
       if(byId.theme) base.theme = Object.assign({}, base.theme, byId.theme);
       if(byId.payment && byId.payment.mode) base.paymentMode = byId.payment.mode;
       if(byId.bot) base.bot = byId.bot;
+      if(byId.booking) base.booking = byId.booking;
       settings = base;
     }
     if(rTrans){
@@ -268,6 +269,225 @@ async function fsAdd(colName, data){
     const ref = await addDoc(collection(fdb, colName), data);
     return ref.id;
   }catch(e){ return null; }
+}
+
+/* ============================================================================
+   MasrGuide — SIMPLE BOOKING patch (v2.2 follow-up, NOT yet applied)
+   ----------------------------------------------------------------------------
+   HOW TO APPLY: see booking-PATCH-NOTES.md next to this file. It lists
+   6 edits with EXACT anchors (grep-verified against public/app.js as it
+   stood on 2026-11-28 ~01:50 EET — the file already contains the v2.2
+   hero changes AND the applied directions patch: t2(), directionsBtn(),
+   renderNearbyMap()). The parent re-verifies every anchor before applying.
+   This file is the NEW CODE only. Nothing in it is live until applied.
+
+   What it adds (zero cost, no payment, no backend):
+   1. A booking form on the place detail page (target = the place or one
+      of its nearby services, name, date, phone). Shown ONLY when the
+      feature is enabled in settings (mg_settings/booking.enabled —
+      default OFF; the owner enables it from the admin).
+   2. Client-side validation (name 2–100 chars, valid date not in the
+      past, phone 6–20 digits) with clear messages in all 11 languages.
+   3. Submit writes ONE doc to mg_requests (write-only: the public site
+      NEVER reads mg_requests — no getDocs/getDoc/readCol on it anywhere
+      in this file). Payload fields are exactly the ones the rules allow.
+   4. Daily cap per device: localStorage throttle (mg_bkCount) + a
+      per-device counter doc mg_request_counters/{deviceId}_{YYYY-MM-DD}
+      incremented with FieldValue.increment(1) after a successful
+      request. The rules check that counter before allowing a create.
+      BEST-EFFORT (stated in the admin UI too): with no backend a
+      determined device can clear storage (new deviceId) or lie about
+      the day — the cap stops ordinary overuse, not deliberate abuse.
+   5. A small "احجز" button on every nearby-service row (sets the form
+      target to that service and scrolls to the form).
+
+   The device id reuses localStorage key "mg_device_id" — the same key
+   the device-access patch uses — so the two features agree on one id
+   when both are applied. This patch does NOT depend on that patch:
+   bookingDeviceId() creates the id itself when missing.
+
+   Texts: tb() reads admin-edited texts from settings.booking.texts
+   (ar/en, edited in the admin) first, then this bundled 11-language
+   table. Field labels are editable from the admin; the three fields
+   themselves are always required (the Firestore rules require them).
+   ========================================================================== */
+
+/* ---------- booking i18n (16 keys x 11 languages) ----------
+   tb() prefers the admin-edited settings.booking.texts (ar/en) and
+   falls back to this table, then to English. */
+var MG_BOOKING_I18N = {
+  bookingTitle:{ar:"احجز زيارتك",en:"Book your visit",fr:"Réservez votre visite",de:"Besuch buchen",es:"Reserva tu visita",it:"Prenota la tua visita",ru:"Забронировать визит",zh:"预订参观",ja:"訪問を予約する",tr:"Ziyaretinizi ayırtın",pt:"Reserve sua visita"},
+  bookingSub:{ar:"أرسل طلبك وسيؤكده المالك. بدون دفع — الطلب مجرد حجز.",en:"Send your request and the owner will confirm it. No payment — the request is only a booking.",fr:"Envoyez votre demande, le propriétaire la confirmera. Aucun paiement — la demande est une simple réservation.",de:"Senden Sie Ihre Anfrage, der Eigentümer bestätigt sie. Keine Zahlung – die Anfrage ist nur eine Buchung.",es:"Envía tu solicitud y el propietario la confirmará. Sin pago: la solicitud es solo una reserva.",it:"Invia la richiesta e il proprietario la confermerà. Nessun pagamento: la richiesta è solo una prenotazione.",ru:"Отправьте заявку, и владелец её подтвердит. Без оплаты — заявка это только бронирование.",zh:"发送请求，负责人会确认。无需付款——请求仅为预订。",ja:"リクエストを送信すると、オーナーが確認します。支払いは不要です。",tr:"İsteğinizi gönderin, sahibi onaylasın. Ödeme yok — istek yalnızca bir rezervasyondur.",pt:"Envie sua solicitação e o proprietário a confirmará. Sem pagamento — a solicitação é apenas uma reserva."},
+  bookThis:{ar:"احجز",en:"Book",fr:"Réserver",de:"Buchen",es:"Reservar",it:"Prenota",ru:"Забронировать",zh:"预订",ja:"予約する",tr:"Ayırt",pt:"Reservar"},
+  bkTarget:{ar:"الحجز لـ",en:"Booking for",fr:"Réservation pour",de:"Buchung für",es:"Reserva para",it:"Prenotazione per",ru:"Бронирование для",zh:"预订对象",ja:"予約対象",tr:"Rezervasyon için",pt:"Reserva para"},
+  bkName:{ar:"الاسم",en:"Name",fr:"Nom",de:"Name",es:"Nombre",it:"Nome",ru:"Имя",zh:"姓名",ja:"名前",tr:"Ad",pt:"Nome"},
+  bkDate:{ar:"التاريخ",en:"Date",fr:"Date",de:"Datum",es:"Fecha",it:"Data",ru:"Дата",zh:"日期",ja:"日付",tr:"Tarih",pt:"Data"},
+  bkPhone:{ar:"رقم التليفون",en:"Phone number",fr:"Numéro de téléphone",de:"Telefonnummer",es:"Número de teléfono",it:"Numero di telefono",ru:"Номер телефона",zh:"电话号码",ja:"電話番号",tr:"Telefon numarası",pt:"Número de telefone"},
+  bkSend:{ar:"إرسال الطلب",en:"Send request",fr:"Envoyer la demande",de:"Anfrage senden",es:"Enviar solicitud",it:"Invia richiesta",ru:"Отправить заявку",zh:"发送请求",ja:"リクエストを送信",tr:"İsteği gönder",pt:"Enviar solicitação"},
+  bkSuccess:{ar:"تم إرسال طلبك بنجاح — سيؤكده المالك قريباً.",en:"Your request was sent — the owner will confirm it soon.",fr:"Votre demande a été envoyée — le propriétaire la confirmera bientôt.",de:"Ihre Anfrage wurde gesendet – der Eigentümer bestätigt sie bald.",es:"Tu solicitud fue enviada — el propietario la confirmará pronto.",it:"La tua richiesta è stata inviata — il proprietario la confermerà presto.",ru:"Ваша заявка отправлена — владелец скоро её подтвердит.",zh:"您的请求已发送——负责人会尽快确认。",ja:"リクエストを送信しました。オーナーがまもなく確認します。",tr:"İsteğiniz gönderildi — sahibi yakında onaylayacak.",pt:"Sua solicitação foi enviada — o proprietário a confirmará em breve."},
+  bkOffline:{ar:"الحجز غير متاح حالياً — تحقق من الاتصال وحاول مجدداً.",en:"Booking is unavailable right now — check your connection and try again.",fr:"La réservation est indisponible pour le moment — vérifiez votre connexion et réessayez.",de:"Buchung ist derzeit nicht verfügbar – prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",es:"La reserva no está disponible ahora — revisa tu conexión e inténtalo de nuevo.",it:"La prenotazione non è disponibile al momento — controlla la connessione e riprova.",ru:"Бронирование сейчас недоступно — проверьте соединение и попробуйте снова.",zh:"目前无法预订——请检查网络连接后重试。",ja:"現在予約はご利用いただけません。接続を確認して再度お試しください。",tr:"Rezervasyon şu anda kullanılamıyor — bağlantınızı kontrol edip tekrar deneyin.",pt:"A reserva está indisponível no momento — verifique sua conexão e tente novamente."},
+  bkFailed:{ar:"تعذّر إرسال الطلب — حاول مجدداً.",en:"Could not send the request — please try again.",fr:"Impossible d’envoyer la demande — veuillez réessayer.",de:"Anfrage konnte nicht gesendet werden – bitte erneut versuchen.",es:"No se pudo enviar la solicitud — inténtalo de nuevo.",it:"Impossibile inviare la richiesta — riprova.",ru:"Не удалось отправить заявку — попробуйте снова.",zh:"无法发送请求——请重试。",ja:"リクエストを送信できませんでした。もう一度お試しください。",tr:"İstek gönderilemedi — lütfen tekrar deneyin.",pt:"Não foi possível enviar a solicitação — tente novamente."},
+  bkLimit:{ar:"وصلت للحد اليومي للطلبات من هذا الجهاز — حاول غداً.",en:"You reached today’s request limit for this device — try again tomorrow.",fr:"Vous avez atteint la limite quotidienne de demandes pour cet appareil — réessayez demain.",de:"Sie haben das Tageslimit für Anfragen von diesem Gerät erreicht – versuchen Sie es morgen erneut.",es:"Alcanzaste el límite diario de solicitudes de este dispositivo — inténtalo mañana.",it:"Hai raggiunto il limite giornaliero di richieste per questo dispositivo — riprova domani.",ru:"Вы достигли дневного лимита заявок для этого устройства — попробуйте завтра.",zh:"您已达到此设备的今日请求上限——请明天再试。",ja:"このデバイスの本日のリクエスト上限に達しました。明日再度お試しください。",tr:"Bu cihaz için bugünkü istek sınırına ulaştınız — yarın tekrar deneyin.",pt:"Você atingiu o limite diário de solicitações deste dispositivo — tente amanhã."},
+  errName:{ar:"اكتب الاسم (حرفان على الأقل).",en:"Enter your name (at least 2 characters).",fr:"Indiquez votre nom (au moins 2 caractères).",de:"Geben Sie Ihren Namen ein (mindestens 2 Zeichen).",es:"Escribe tu nombre (al menos 2 caracteres).",it:"Inserisci il nome (almeno 2 caratteri).",ru:"Введите имя (минимум 2 символа).",zh:"请输入姓名（至少 2 个字符）。",ja:"名前を入力してください（2文字以上）。",tr:"Adınızı yazın (en az 2 karakter).",pt:"Digite seu nome (pelo menos 2 caracteres)."},
+  errDate:{ar:"اختر تاريخاً صحيحاً.",en:"Choose a valid date.",fr:"Choisissez une date valide.",de:"Wählen Sie ein gültiges Datum.",es:"Elige una fecha válida.",it:"Scegli una data valida.",ru:"Выберите корректную дату.",zh:"请选择有效日期。",ja:"有効な日付を選択してください。",tr:"Geçerli bir tarih seçin.",pt:"Escolha uma data válida."},
+  errDatePast:{ar:"التاريخ لا يمكن أن يكون في الماضي.",en:"The date cannot be in the past.",fr:"La date ne peut pas être dans le passé.",de:"Das Datum darf nicht in der Vergangenheit liegen.",es:"La fecha no puede ser del pasado.",it:"La data non può essere nel passato.",ru:"Дата не может быть в прошлом.",zh:"日期不能是过去的日期。",ja:"過去の日付は指定できません。",tr:"Tarih geçmişte olamaz.",pt:"A data não pode ser do passado."},
+  errPhone:{ar:"اكتب رقم تليفون صحيح (6–20 رقماً).",en:"Enter a valid phone number (6–20 digits).",fr:"Indiquez un numéro de téléphone valide (6 à 20 chiffres).",de:"Geben Sie eine gültige Telefonnummer ein (6–20 Ziffern).",es:"Escribe un número de teléfono válido (6–20 dígitos).",it:"Inserisci un numero di telefono valido (6–20 cifre).",ru:"Введите корректный номер телефона (6–20 цифр).",zh:"请输入有效电话号码（6–20 位数字）。",ja:"有効な電話番号を入力してください（6〜20桁）。",tr:"Geçerli bir telefon numarası yazın (6–20 hane).",pt:"Digite um número de telefone válido (6–20 dígitos)."}
+};
+function tb(k){
+  var ov = settings.booking && settings.booking.texts && settings.booking.texts[k];
+  if(ov && ov[lang]) return ov[lang];
+  if(ov && ov.en) return ov.en;
+  var row = MG_BOOKING_I18N[k];
+  if(!row) return k;
+  return row[lang] || row.en || k;
+}
+
+/* ---------- booking config (mg_settings/booking; default OFF) ---------- */
+var DEFAULT_BOOKING = { enabled: false, dailyCap: 5 };
+function bookingCfg(){
+  var b = settings.booking || {};
+  var cap = (typeof b.dailyCap === "number" && b.dailyCap >= 1 && b.dailyCap <= 100) ? Math.floor(b.dailyCap) : DEFAULT_BOOKING.dailyCap;
+  return { enabled: b.enabled === true, dailyCap: cap };
+}
+
+/* ---------- device id (shared key with the device-access patch) ---------- */
+function bookingDeviceId(){
+  var id = null;
+  try{ id = localStorage.getItem("mg_device_id"); }catch(e){}
+  if(id) return id;
+  try{
+    if(window.crypto && window.crypto.randomUUID) id = window.crypto.randomUUID();
+    else id = "bk-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+    localStorage.setItem("mg_device_id", id);
+  }catch(e){ id = "bk-" + Date.now(); }
+  return id;
+}
+
+/* ---------- dates ---------- */
+function todayLocal(){
+  var d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+
+/* ---------- validation (pure — covered by /tmp/smoke-booking.js) ---------- */
+function validBookingPhone(ph){
+  if(ph == null) return false;
+  var raw = String(ph).trim();
+  if(raw.length < 6 || raw.length > 21) return false;
+  var digits = raw.replace(/[\s\-().]/g, "");
+  return /^\+?\d{6,20}$/.test(digits);
+}
+function validBookingDate(ds, today){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(ds || ""))) return "invalid";
+  var parts = String(ds).split("-");
+  var d = new Date(String(ds) + "T00:00:00");
+  if(isNaN(d.getTime())) return "invalid";
+  /* reject impossible dates like 2026-02-30 (JS rolls them over) */
+  if(d.getFullYear() !== +parts[0] || d.getMonth()+1 !== +parts[1] || d.getDate() !== +parts[2]) return "invalid";
+  if(String(ds) < (today || todayLocal())) return "past";
+  return "ok";
+}
+function validateBooking(f){
+  /* f: {name, date, phone}. Returns null when valid, else a tb() key. */
+  var name = String(f.name == null ? "" : f.name).trim();
+  if(name.length < 2 || name.length > 100) return "errName";
+  var dv = validBookingDate(f.date);
+  if(dv === "invalid") return "errDate";
+  if(dv === "past") return "errDatePast";
+  if(!validBookingPhone(f.phone)) return "errPhone";
+  return null;
+}
+function buildBookingPayload(targetType, targetId, f, deviceId, day){
+  return {
+    targetType: targetType, targetId: String(targetId),
+    name: String(f.name).trim(), date: String(f.date), phone: String(f.phone).trim(),
+    status: "new", deviceId: deviceId, day: day, createdAt: Date.now()
+  };
+}
+
+/* ---------- daily cap: localStorage throttle + Firestore counter ---------- */
+function bookingCountToday(){
+  var rec = LS.get("bkCount", null);
+  var today = todayLocal();
+  if(!rec || rec.day !== today) return { day: today, count: 0 };
+  return rec;
+}
+function bookingLimitHit(){
+  return bookingCountToday().count >= bookingCfg().dailyCap;
+}
+function bookingCountInc(){
+  var rec = bookingCountToday();
+  rec.count += 1;
+  LS.set("bkCount", rec);
+  return rec;
+}
+async function fsCounterInc(deviceId, day){
+  if(!fdb || !fmod) return false;
+  try{
+    var setDocFn = fmod.setDoc, docFn = fmod.doc, incFn = fmod.increment;
+    if(!setDocFn || !docFn || !incFn) return false;
+    await setDocFn(docFn(fdb, "mg_request_counters", deviceId + "_" + day),
+      { deviceId: deviceId, day: day, count: incFn(1) }, { merge: true });
+    return true;
+  }catch(e){ return false; }
+}
+
+/* ---------- booking form (place page; target = place or a nearby service) ---------- */
+function bookingSectionHTML(p, svcs){
+  if(!bookingCfg().enabled) return "";
+  var opts = '<option value="place:' + esc(p.id) + '">' + esc(placeText(p, "name")) + '</option>'
+    + (svcs || []).map(function(s){
+        return '<option value="service:' + esc(s.id) + '">' + esc(L(s.name)) + ' (' + esc(s.type || "") + ')</option>';
+      }).join("");
+  return '<h2 style="margin-top:18px">📅 ' + esc(tb("bookingTitle")) + '</h2>'
+    + '<div class="panel" id="booking-panel">'
+    + '<p class="muted small">' + esc(tb("bookingSub")) + '</p>'
+    + '<div class="form-grid">'
+    + '<div><label>' + esc(tb("bkTarget")) + '</label><select id="bk-target">' + opts + '</select></div>'
+    + '<div><label>' + esc(tb("bkName")) + '</label><input id="bk-name" type="text" maxlength="100" autocomplete="name"></div>'
+    + '<div><label>' + esc(tb("bkDate")) + '</label><input id="bk-date" type="date" min="' + todayLocal() + '"></div>'
+    + '<div><label>' + esc(tb("bkPhone")) + '</label><input id="bk-phone" type="tel" dir="ltr" maxlength="25" autocomplete="tel"></div>'
+    + '</div>'
+    + '<p class="bk-err" id="bk-err" hidden></p>'
+    + '<div style="margin-top:10px"><button class="btn btn-teal" onclick="MG.submitBookingRequest(\'' + p.id + '\')">' + esc(tb("bkSend")) + '</button></div>'
+    + '</div>';
+}
+function setBookingTarget(serviceId){
+  var sel = document.getElementById("bk-target");
+  if(sel){
+    sel.value = "service:" + serviceId;
+    var panel = document.getElementById("booking-panel");
+    if(panel && panel.scrollIntoView) panel.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+async function submitBookingRequest(placeId){
+  if(!bookingCfg().enabled) return;
+  var errEl = document.getElementById("bk-err");
+  function showErr(k){ if(errEl){ errEl.textContent = tb(k); errEl.hidden = false; } }
+  function clearErr(){ if(errEl) errEl.hidden = true; }
+  var sel = document.getElementById("bk-target");
+  var nameEl = document.getElementById("bk-name");
+  var dateEl = document.getElementById("bk-date");
+  var phoneEl = document.getElementById("bk-phone");
+  if(!sel || !nameEl || !dateEl || !phoneEl) return;
+  var parts = String(sel.value || "").split(":");
+  var targetType = parts[0] === "service" ? "service" : "place";
+  var targetId = parts.slice(1).join(":") || placeId;
+  var f = { name: nameEl.value, date: dateEl.value, phone: phoneEl.value };
+  var bad = validateBooking(f);
+  if(bad){ showErr(bad); return; }
+  if(bookingLimitHit()){ showErr("bkLimit"); return; }
+  if(!fdb || !fmod){ showErr("bkOffline"); return; }
+  var day = todayLocal();
+  var deviceId = bookingDeviceId();
+  var payload = buildBookingPayload(targetType, targetId, f, deviceId, day);
+  var id = await fsAdd("mg_requests", payload);
+  if(!id){ showErr("bkFailed"); return; }
+  bookingCountInc();
+  fsCounterInc(deviceId, day); /* best-effort: the rules enforce the cap on read */
+  clearErr();
+  nameEl.value = ""; dateEl.value = ""; phoneEl.value = "";
+  toast(tb("bkSuccess"));
 }
 
 /* ---------- helpers ---------- */
@@ -998,7 +1218,7 @@ function renderPlace(id){
     const items = svcs.filter(s=>s.type===type);
     if(!items.length) return "";
     return '<h3>'+icon+' '+label+'</h3>' + items.map(s=>
-      '<div class="svc-card"><b>'+esc(L(s.name))+'</b><div class="muted small">📍 '+esc(s.dist||"")+(s.rating!=null?' • '+stars(s.rating)+' '+s.rating:"")+' • '+esc(L(s.hours))+(s.address?' • '+esc(s.address):"")+'</div><div style="margin-top:6px">'+directionsBtn(s,"btn-sm")+callBtn(s)+'</div></div>'
+      '<div class="svc-card"><b>'+esc(L(s.name))+'</b><div class="muted small">📍 '+esc(s.dist||"")+(s.rating!=null?' • '+stars(s.rating)+' '+s.rating:"")+' • '+esc(L(s.hours))+(s.address?' • '+esc(s.address):"")+'</div><div style="margin-top:6px">'+directionsBtn(s,"btn-sm")+callBtn(s)+' <button class="btn btn-sm" onclick="MG.setBookingTarget(\''+s.id+'\')">📅 '+esc(tb("bookThis"))+'</button></div></div>'
     ).join("");
   };
   const gallery = ph.length
@@ -1049,6 +1269,7 @@ function renderPlace(id){
     + '<div style="margin-top:10px"><button class="btn btn-teal" onclick="MG.submitRating(\''+p.id+'\')">'+t("sendRating")+'</button></div>'
     + myRatings.map(x=>'<div class="review-box"><span class="stars">'+stars(x.stars)+'</span> '+esc(x.comment||"")+'</div>').join("")
     + '</div>'
+    + bookingSectionHTML(p, svcs)
     + (sim.length? '<h2>🧭 '+t("similar")+'</h2><div class="place-grid">'+sim.map(placeCard).join("")+'</div>' : "")
     + '</div></div>';
   $("#view").innerHTML = html;
@@ -2013,7 +2234,7 @@ function boot(){
 window.MG_t = k => t(k);
 return {
   boot, setLang, showLangScreen, showNotifications, toggleFav, toggleTripSel: toggleTrip,
-  openCat, searchHome, setRate, submitRating, bookTicket, buildPlan, savePlan, delPlan,
+  openCat, searchHome, setRate, submitRating, bookTicket, submitBookingRequest, setBookingTarget, buildPlan, savePlan, delPlan,
   delTrip, optimizeDay, subscribePlan, toggleAdVideo, botToggle, botStart, botAddToPlanner,
   _bot: ()=>bot, _botConfig: botConfig, _botGenerate: botGeneratePlan, _botPacking: botPackingFor,
   _setAds: (a)=>{ ads = a || []; },

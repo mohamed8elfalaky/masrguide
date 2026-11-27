@@ -244,6 +244,8 @@ table.tickets th{background:var(--brown-2);color:#fff}
 /* ===== planner ===== */
 .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:16px;box-shadow:var(--shadow)}
 .panel h2{font-size:19px}
+/* booking patch: form error line */
+.bk-err{color:#b91c1c;font-weight:700;font-size:14px;margin:8px 0 0}
 .form-grid{display:grid;grid-template-columns:1fr;gap:12px}
 .form-grid label{font-size:13px;font-weight:700;color:var(--muted);display:block;margin-bottom:4px}
 .pick-list{display:grid;grid-template-columns:1fr;gap:8px;max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:10px}

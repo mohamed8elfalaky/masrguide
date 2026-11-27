@@ -81,7 +81,8 @@ const I18N = {
   bookings:{ar:"حجوزات تذاكر مسجلة",en:"Ticket bookings recorded"},
   back:{ar:"← رجوع",en:"← Back"}, home:{ar:"الرئيسية",en:"Home"},
   egp:{ar:"ج.م",en:"EGP"}, perPerson:{ar:"للشخص",en:"per person"},
-  day:{ar:"اليوم",en:"Day"}, from:{ar:"من",en:"From"}, time:{ar:"الوقت",en:"Time"}, cost:{ar:"التكلفة",en:"Cost"},
+  day:{ar:"اليوم",en:"Day"}, freeDay:{ar:"يوم حر — استراحة أو نشاط اختياري",en:"Free day — rest or an optional activity"},
+  from:{ar:"من",en:"From"}, time:{ar:"الوقت",en:"Time"}, cost:{ar:"التكلفة",en:"Cost"},
   desc:{ar:"الوصف",en:"Description"}, about:{ar:"عن المكان",en:"About the place"},
   open24:{ar:"مفتوح",en:"Open"}, reviewsCount:{ar:"تقييم",en:"ratings"}
 };
@@ -241,6 +242,8 @@ function toggleTrip(id){
   if(tripSel.has(id)){ tripSel.delete(id); }
   else { tripSel.add(id); toast(t("addedTrip")); }
   LS.set("tripSel", [...tripSel]);
+  var _pc = document.getElementById("pick-count");
+  if(_pc) _pc.textContent = tripSel.size + " ✓";
 }
 
 /* ---------- home ---------- */
@@ -405,7 +408,7 @@ function renderPlanner(){
     + '<div><label>'+t("days")+'</label><input id="pl-days" type="number" min="1" max="14" value="3"></div>'
     + '<div><label>'+t("travelers")+'</label><input id="pl-trav" type="number" min="1" max="20" value="2"></div>'
     + '<div><label>'+t("visitorType")+'</label><select id="pl-vis"><option value="eg">'+t("eg")+'</option><option value="foreign">'+t("foreign")+'</option></select></div>'
-    + '</div><div style="margin-top:14px"><label style="font-weight:700">'+t("choosePlaces")+' ('+tripSel.size+' ✓)</label>'
+    + '</div><div style="margin-top:14px"><label style="font-weight:700">'+t("choosePlaces")+' (<span id="pick-count">'+tripSel.size+' ✓</span>)</label>'
     + '<div class="pick-list">'
     + (window.MG_CATEGORIES||[]).map(c=>{
         const items = places.filter(p=>p.cat===c.id);
@@ -447,8 +450,8 @@ function buildPlan(){
   const title = typeName+" — "+sel.length+" "+t("places");
   const out = '<div class="panel"><h2>✅ '+t("planReady")+' — '+esc(title)+'</h2>'
     + '<p><b>'+t("totalTickets")+': '+fmt(total)+' '+t("egp")+'</b> <span class="muted">('+trav+' × '+t("perPerson")+')</span></p>'
-    + dayLists.map((list,i)=> list.length? '<div class="day-plan"><h4>📅 '+t("day")+' '+(i+1)+' — '+esc(list.map(p=>L(p.gov))[0]||"")+'</h4>'
-        + list.map(p=>'<div>• <a href="#/place/'+p.id+'">'+esc(L(p.name))+'</a> — '+esc(L(p.city))+' • '+esc(L(p.duration))+' • '+(priceOf(p)?fmt(priceOf(p))+" "+t("egp"):t("free"))+'</div>').join("") + '</div>' : "").join("")
+    + dayLists.map((list,i)=> '<div class="day-plan"><h4>📅 '+t("day")+' '+(i+1)+(list.length?' — '+esc(list.map(p=>L(p.gov))[0]||""):"")+'</h4>'
+        + (list.length? list.map(p=>'<div>• <a href="#/place/'+p.id+'">'+esc(L(p.name))+'</a> — '+esc(L(p.city))+' • '+esc(L(p.duration))+' • '+(priceOf(p)?fmt(priceOf(p))+" "+t("egp"):t("free"))+'</div>').join("") : '<div class="muted">🌴 '+t("freeDay")+'</div>') + '</div>').join("")
     + '<h3>🎒 '+t("packing")+' <span class="muted small">('+esc(typeName)+' + '+cats.map(c=>esc(L(catOf(c).name))).join("، ")+')</span></h3>'
     + '<ul class="pack-list">'+pack.map(x=>'<li>☑ '+esc(x)+'</li>').join("")+'</ul>'
     + '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn btn-teal" onclick="MG.savePlan(\''+esc(title.replace(/'/g,""))+'\','+total+','+days+')">'+t("savePlan")+'</button>'

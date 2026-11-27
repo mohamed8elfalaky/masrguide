@@ -1,10 +1,11 @@
-/* MasrGuide v2 | Smart Tourism Platform for Egypt — public site
+/* MasrGuide v2.1 | Smart Tourism Platform for Egypt — public site
    Data: Firestore (mg_*) first, bundled data-v2.js fallback (never blocks).
    Photos: verified Wikimedia photos (photos[]); author/license are stored
    in the data but are NEVER rendered on cards or galleries — attribution
    lives only on the Photo Credits page (#/credits).
-   No admin dashboard here. Admin site is separate:
-   https://mohamed8elfalaky.github.io/masrguide-admin/ */
+   Design: warm sand/brown/gold home + trips screens, mobile-first, PWA.
+   No admin dashboard here and no link to it anywhere: the admin is
+   reachable only by its direct URL, never from this site. */
 window.MG = (function(){
 "use strict";
 const $ = s => document.querySelector(s);
@@ -13,7 +14,6 @@ const LS = {
   set(k, v){ try{ localStorage.setItem("mg_"+k, JSON.stringify(v)); }catch(e){} }
 };
 const esc = s => String(s==null?"":s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const ADMIN_URL = (window.MG_ADMIN_URL || "https://mohamed8elfalaky.github.io/masrguide-admin/");
 
 /* ---------- extra UI strings not in i18n-v2.js (credits page, paywall) ---------- */
 const EXTRA_I18N = {
@@ -85,27 +85,78 @@ let _adSeen = new Set();
 /* ---------- settings (DB-driven; bundled defaults are seed only) ---------- */
 const DEFAULT_SETTINGS = {
   siteName: "MasrGuide",
-  logo: "🇪🇬",
+  logo: "",
   theme: { gold: "#c9a227", teal: "#0f766e" },
   paymentMode: "free",
   sections: { categories: true, featured: true, topRated: true, paywall: true },
+  homepage: {
+    sections: [
+      { id: "hero", visible: true, order: 0 },
+      { id: "categories", visible: true, order: 1 },
+      { id: "featured", visible: true, order: 2 },
+      { id: "places", visible: true, order: 3 },
+      { id: "planner", visible: true, order: 4 },
+      { id: "ads", visible: true, order: 5 },
+      { id: "footer", visible: true, order: 6 }
+    ],
+    hero: {
+      title: { ar: "اكتشف مصر بطريقتك الخاصة", en: "Discover Egypt your own way" },
+      subtitle: { ar: "أماكن تستحق الزيارة، وتجارب لا تُنسى.", en: "Places worth visiting, experiences never to forget." }
+    }
+  },
   ui: {}
 };
+const LOGO_SVG = '<svg class="logo-mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="50" cy="13" r="4.5" fill="#e7c65a"/><polygon points="10,50 22,30 34,50" fill="#a8821f"/><polygon points="24,50 40,14 40,50" fill="#e7c65a"/><polygon points="40,14 56,50 40,50" fill="#c9a227"/><rect x="8" y="50" width="48" height="2.5" fill="#5b3a1e"/></svg>';
 let settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
 function applySettings(){
   const r = document.documentElement;
   if(settings.theme){
-    if(settings.theme.gold) r.style.setProperty("--gold", settings.theme.gold);
-    if(settings.theme.teal) r.style.setProperty("--teal", settings.theme.teal);
+    const gold = settings.theme.gold || settings.theme.accent;
+    const teal = settings.theme.teal || settings.theme.primary;
+    if(gold) r.style.setProperty("--gold", gold);
+    if(teal) r.style.setProperty("--teal", teal);
   }
-  const bn = $("#brand-name"); if(bn) bn.textContent = settings.siteName || "MasrGuide";
-  const be = $("#brand-emoji"); if(be) be.textContent = settings.logo || "🇪🇬";
+  const siteName = (settings.site && L(settings.site.name)) || settings.siteName || "MasrGuide";
+  const bn = $("#brand-name"); if(bn) bn.textContent = siteName;
+  const bm = $("#brand-mark");
+  if(bm){
+    const logoUrl = (settings.theme && settings.theme.logo) || (settings.logo && /^https?:/.test(settings.logo) ? settings.logo : "");
+    bm.innerHTML = logoUrl ? '<img src="'+esc(logoUrl)+'" alt="" style="width:44px;height:44px;object-fit:contain">' : LOGO_SVG;
+  }
   const fc = $("#foot-coverage");
   if(fc){
     const govCount = new Set(places.map(p=>L(p.gov))).size;
     fc.textContent = (meta.totalPlaces || places.length) + " " + t("footPlaces")
       + " • " + govCount + " " + t("governorate") + " • " + t("dataCoverage");
   }
+}
+/* Hero title/subtitle: admin-controlled via settings.homepage.hero
+   (Firestore mg_settings/homepage); bundled default above is seed only. */
+function heroText(field){
+  const h = settings.homepage && settings.homepage.hero;
+  if(h && h[field]){
+    const v = L(h[field]);
+    if(v) return v;
+  }
+  return t(field==="title" ? "heroTitle" : "heroSub");
+}
+/* Home sections in admin order/visibility (mg_settings/homepage.sections).
+   Falls back to the legacy flat settings.sections flags when the array
+   is absent. Known ids: hero, categories, featured, places, planner,
+   topRated (alias of places), ads, footer. Unknown ids are ignored. */
+function homeSections(){
+  const hp = settings.homepage;
+  if(hp && Array.isArray(hp.sections) && hp.sections.length){
+    return hp.sections.slice().sort((a,b)=>(a.order||0)-(b.order||0))
+      .filter(s=>s.visible!==false).map(s=>s.id);
+  }
+  const f = settings.sections || {};
+  const out = ["hero"];
+  if(f.categories!==false) out.push("categories");
+  if(f.featured!==false) out.push("featured");
+  if(f.topRated!==false) out.push("places");
+  out.push("planner");
+  return out;
 }
 
 /* ---------- data ---------- */
@@ -166,8 +217,22 @@ async function loadFromFirestore(){
     if(rServices && rServices.length) services = rServices;
     if(rCats && rCats.length) categories = rCats;
     if(rSettings){
-      const site = rSettings.find(s=>s.id==="site");
-      if(site) settings = Object.assign(JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), site);
+      /* mg_settings docs (written by the admin seed / editors):
+         site (name/tagline), homepage (sections + hero), theme,
+         payment ({mode}), bot (config), languages. Each doc merges
+         into its own settings slot; the bundled defaults stay as seed. */
+      const byId = {};
+      rSettings.forEach(s=>{ byId[s.id] = s; });
+      const base = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+      if(byId.site){
+        if(byId.site.name) base.site = { name: byId.site.name, tagline: byId.site.tagline || "" };
+        if(byId.site.dataUpdated) base.dataUpdated = byId.site.dataUpdated;
+      }
+      if(byId.homepage) base.homepage = byId.homepage;
+      if(byId.theme) base.theme = Object.assign({}, base.theme, byId.theme);
+      if(byId.payment && byId.payment.mode) base.paymentMode = byId.payment.mode;
+      if(byId.bot) base.bot = byId.bot;
+      settings = base;
     }
     if(rTrans){
       rTrans.forEach(doc=>{
@@ -204,6 +269,9 @@ function getPlace(id){ return places.find(p=>p.id===id); }
 function catOf(id){ return categories.find(c=>c.id===id); }
 function stars(r){ const f=Math.round(r||0); return "★".repeat(Math.max(0,Math.min(5,f)))+"☆".repeat(5-Math.max(0,Math.min(5,f))); }
 function fmt(n){ try{ return Number(n||0).toLocaleString(lang==="ar"?"ar-EG":"en-US"); }catch(e){ return String(n||0); } }
+/* Day numbers on the trips screens are zero-padded Latin digits (DAY 02),
+   matching the reference design in both languages. */
+function pad2(n){ return String(n).padStart(2,"0"); }
 function avgRating(p){
   const rs = ratings[p.id]||[];
   if(!rs.length) return (p.rating==null? null : p.rating);
@@ -425,23 +493,41 @@ function applyI18nStatic(){
     el.innerHTML = t(k);
   });
 }
-function toggleMenu(){ const m=$("#mobile-nav"); if(m) m.classList.toggle("hidden"); }
+function showNotifications(){
+  toast(t("noNotifications"));
+}
 
 /* ---------- router ---------- */
+function navKeyFor(hash){
+  if(hash==="#/home" || hash==="" || hash==="#") return "home";
+  if(hash.indexOf("#/category")===0 || hash.indexOf("#/place")===0) return "explore";
+  if(hash.indexOf("#/trips")===0 || hash.indexOf("#/trip/")===0 || hash.indexOf("#/planner")===0) return "trips";
+  if(hash.indexOf("#/favorites")===0) return "favorites";
+  if(hash.indexOf("#/account")===0) return "account";
+  return "";
+}
 function route(){
   const h = location.hash || "#/home";
   document.querySelectorAll(".topnav a").forEach(a=>{
     const href = a.getAttribute("href")||"";
     a.classList.toggle("active", href.indexOf("#/")===0 && (h.indexOf(href)===0 || (h==="#/home"&&href==="#/home")));
   });
-  const mn = $("#mobile-nav"); if(mn) mn.classList.add("hidden");
+  const nk = navKeyFor(h);
+  document.querySelectorAll("#bottom-nav a").forEach(a=>{
+    a.classList.toggle("active", a.getAttribute("data-bnav")===nk);
+  });
+  document.body.classList.toggle("route-home", h==="#/home" || h==="" || h==="#");
   const parts = h.replace(/^#\//,"").split("/");
   if(parts[0]==="category") return renderCategory(parts[1]||"all");
   if(parts[0]==="place") return renderPlace(parts[1]);
   if(parts[0]==="planner") return renderPlanner();
+  if(parts[0]==="trips") return renderTrips();
+  if(parts[0]==="trip" && parts[2]==="map") return renderTripMap(parts[1], +(parts[3]||1));
+  if(parts[0]==="trip" && parts[2]==="day") return renderTripDay(parts[1], +(parts[3]||1));
+  if(parts[0]==="trip") return renderTripDay(parts[1], 1);
   if(parts[0]==="favorites") return renderFavorites();
+  if(parts[0]==="account") return renderAccount();
   if(parts[0]==="credits") return renderCredits();
-  if(parts[0]==="admin"){ try{ window.open(ADMIN_URL, "_blank"); }catch(e){} return renderHome(); }
   return renderHome();
 }
 window.addEventListener("hashchange", route);
@@ -475,42 +561,112 @@ function toggleTrip(id){
   if(_pc) _pc.textContent = tripSel.size + " ✓";
 }
 
-/* ---------- home ---------- */
+/* ---------- home (reference layout) ---------- */
+/* Hero photo: a real licensed pyramids photo from the data — the
+   Spelterini aerial photo of the Giza pyramids (Public domain) on the
+   giza-pyramids place. An admin-set homepage.hero.image overrides it. */
+function heroPhoto(){
+  const h = settings.homepage && settings.homepage.hero;
+  if(h && h.image) return h.image;
+  const g = getPlace("giza-pyramids");
+  const ph = g ? placePhotos(g) : [];
+  const sp = ph.find(x=>/spelterini/i.test(x.file||"")) || ph[0];
+  return sp ? (sp.thumb || sp.url) : "";
+}
+/* Short category label for the card band: strip the common "سياحة "
+   prefix (ar) / " Tourism" suffix (en) so the band reads like the
+   reference (دينية، ثقافية…). The full name stays everywhere else. */
+function catShort(c){
+  const n = L(c.name)||"";
+  if(lang==="ar") return n.replace(/^سياحة\s+/,"") || n;
+  return n.replace(/\s+Tourism$/i,"") || n;
+}
+/* Category card image: first photo of the top-rated place in it. */
+function catPhoto(catId){
+  const list = places.filter(p=>p.cat===catId && placePhotos(p).length)
+    .sort((a,b)=>(avgRating(b)||0)-(avgRating(a)||0));
+  if(!list.length) return null;
+  const ph = placePhotos(list[0])[0];
+  return ph ? (ph.thumb || ph.url) : null;
+}
+function catCard(c){
+  const n = places.filter(p=>p.cat===c.id).length;
+  const img = catPhoto(c.id);
+  const photo = img
+    ? '<div class="cat-photo"><img src="'+esc(img)+'" alt="" loading="lazy" onerror="this.remove()"></div>'
+    : '<div class="cat-photo"><span class="cat-fallback">'+(c.icon||"📍")+'</span></div>';
+  return '<div class="cat-card" onclick="MG.openCat(\''+c.id+'\')">'
+    + photo
+    + '<div class="cat-label">'+esc(catShort(c))+'<small>'+fmt(n)+' '+t("places")+'</small></div></div>';
+}
+/* Featured card (reference): big photo, heart, dark rating pill,
+   name + city over a bottom gradient. No author/license on the card. */
+function featuredCard(p){
+  const r = avgRating(p);
+  const ph = placePhotos(p)[0];
+  const img = ph ? '<img src="'+esc(ph.thumb||ph.url)+'" alt="'+esc(placeText(p,"name"))+'" loading="lazy" onerror="this.remove()">' : "";
+  return '<article class="feat-card" onclick="location.hash=\'#/place/'+p.id+'\'">'
+    + img + '<div class="feat-grad"></div>'
+    + '<button class="feat-heart '+(favs.has(p.id)?"on":"")+'" type="button" aria-label="♥" onclick="event.stopPropagation();MG.toggleFav(\''+p.id+'\')">♥</button>'
+    + (r!=null ? '<span class="feat-rating"><span class="star">★</span> '+r.toFixed(1)+'</span>' : "")
+    + '<div class="feat-info"><h3>'+esc(placeText(p,"name"))+'</h3><p>📍 '+esc(L(p.city))+'</p></div>'
+    + '</article>';
+}
+/* Planner banner art: an ORIGINAL inline SVG map (roads, red pin, plane) —
+   drawn, not a photo, so no licence is involved. */
+function planBannerSVG(){
+  return '<svg viewBox="0 0 140 110" width="120" height="96" aria-hidden="true">'
+    + '<rect x="6" y="6" width="128" height="98" rx="10" fill="#fdf8ec" stroke="#e5d9bd"/>'
+    + '<path d="M6 40 H134 M6 72 H134 M46 6 V104 M88 6 V104" stroke="#d9cba6" stroke-width="5" fill="none"/>'
+    + '<path d="M6 88 C40 60 70 78 100 46 S128 22 134 16" stroke="#c9a227" stroke-width="2" stroke-dasharray="5 4" fill="none"/>'
+    + '<path d="M20 96 C50 80 84 92 120 60" stroke="#a8c69f" stroke-width="8" fill="none" opacity=".55"/>'
+    + '<g transform="translate(100,34)"><path d="M0-14 C-9-14 -13-7 -13-1 C-13 8 0 16 0 16 C0 16 13 8 13-1 C13-7 9-14 0-14z" fill="#dc2626"/><circle cx="0" cy="-2" r="5" fill="#fff"/></g>'
+    + '<g transform="translate(34,30) rotate(24)"><path d="M0-8 L3 2 L12 6 L3 8 L0 16 L-3 8 L-12 6 L-3 2z" fill="#5b3a1e"/></g>'
+    + '</svg>';
+}
+function arrowEnd(){
+  return document.documentElement.dir==="rtl" ? " ←" : " →";
+}
 function renderHome(){
   const feat = places.filter(isFeatured);
   const rated = places.filter(p=>avgRating(p)!=null).sort((a,b)=>avgRating(b)-avgRating(a)).slice(0,6);
-  const show = settings.sections || {};
-  let html = '<section class="hero"><div class="wrap"><h1>'+t("heroTitle")+'</h1><p>'+t("heroSub")+'</p>'
-    + '<div class="searchbar"><input id="home-q" placeholder="'+esc(t("searchPh"))+'" onkeydown="if(event.key===\'Enter\')MG.searchHome()">'
-    + '<button class="btn" onclick="MG.searchHome()">'+t("search")+'</button></div></div></section>'
-    + '<div class="wrap">';
+  const secs = homeSections();
+  const heroImg = heroPhoto();
+  const va = '<a class="view-all" href="#/category/all">'+t("viewAll")+arrowEnd()+'</a>';
+  const P = {};
+  P.hero = '<section class="hero-photo">'
+    + (heroImg ? '<img class="hero-img" src="'+esc(heroImg)+'" alt="" onerror="this.remove()">' : "")
+    + '<div class="hero-shade"></div><div class="hero-inner"><h1>'+esc(heroText("title"))+'</h1><p>'+esc(heroText("subtitle"))+'</p>'
+    + '<div class="searchbar"><input id="home-q" placeholder="'+esc(t("searchPhShort"))+'" onkeydown="if(event.key===\'Enter\')MG.searchHome()" aria-label="'+esc(t("search"))+'">'
+    + '<button class="search-go" type="button" onclick="MG.searchHome()" aria-label="'+esc(t("search"))+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></button></div></div></section>';
+  P.categories = '<section class="section"><div class="section-head"><h2><svg class="sec-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5z"/></svg>'+t("exploreByType")+'</h2>'+va+'</div><div class="cat-grid">'
+    + categories.map(catCard).join("") + '</div></section>';
+  P.featured = (feat.length? '<section class="section"><div class="section-head"><h2>✦ '+t("featuredPlaces")+'</h2>'+va+'</div><div class="feat-row">'
+    + feat.map(featuredCard).join("") + '</div></section>' : "");
+  P.places = (rated.length? '<section class="section"><div class="section-head"><h2>🏆 '+t("byRating")+'</h2>'+va+'</div><div class="place-grid">'
+    + rated.map(placeCard).join("") + '</div></section>' : "");
+  P.topRated = P.places;
+  P.planner = '<section class="section"><div class="plan-banner"><div class="pb-text"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12.5 21 3.5l-6.5 17-4.5-6.5z"/><path d="M21 3.5 10 14"/></svg>'+t("planTripBanner")+'</h2><p>'+t("planTripBannerSub")+'</p><button class="btn" type="button" onclick="location.hash=\'#/planner\'">'+t("startPlanning")+arrowEnd()+'</button></div><div class="pb-art">'+planBannerSVG()+'</div></div></section>';
   const homeAds = adsHTML("home", "banner", 1);
-  if(homeAds) html += '<div class="ad-slot">'+homeAds+'</div>';
-  if(show.categories!==false){
-    html += '<section class="section"><div class="section-head"><h2>'+t("categories")+'</h2></div><div class="cat-grid">'
-      + categories.map(c=>{
-          const n = places.filter(p=>p.cat===c.id).length;
-          return '<div class="cat-card" onclick="MG.openCat(\''+c.id+'\')"><div class="cat-icon">'+c.icon+'</div><h3>'+esc(L(c.name))+'</h3><p>'+n+' '+t("places")+'</p><span class="cat-count">'+fmt(catClicks[c.id]||0)+' 👁</span></div>';
-        }).join("")
-      + '</div></section>';
-  }
-  if(show.featured!==false && feat.length){
-    html += '<section class="section"><div class="section-head"><h2>⭐ '+t("featured")+'</h2></div><div class="place-grid">'
-      + feat.map(placeCard).join("") + '</div></section>';
-  }
-  if(show.topRated!==false && rated.length){
-    html += '<section class="section"><div class="section-head"><h2>🏆 '+t("byRating")+'</h2></div><div class="place-grid">'
-      + rated.map(placeCard).join("") + '</div></section>';
-  }
-  if(settings.paymentMode==="paid" && show.paywall!==false){
-    html += '<section class="section"><div class="paywall-note"><h2>💎 '+t("paywallTitle")+'</h2><p>'+t("paywallText")+'</p>'
-      + (subPlans.length? '<h3>'+t("plansTitle")+'</h3>'+subPlans.map(pl=>'<div class="plan-card"><b>'+esc(L(pl.name)||pl.id)+'</b> — '+(pl.price!=null?fmt(pl.price)+" "+t("egp"):"")+' <button class="btn btn-sm btn-teal" onclick="MG.subscribePlan(\''+esc(pl.id)+'\')">'+t("subscribe")+'</button></div>').join("") : "")
-      + '</div></section>';
+  P.ads = homeAds ? '<div class="ad-slot">'+homeAds+'</div>' : "";
+  P.footer = "";
+  let html = "";
+  const seen = {};
+  secs.forEach(id=>{ if(P[id] && !seen[id]){ html += P[id]; seen[id]=1; } });
+  if(settings.paymentMode==="paid"){
+    const hasPaywall = !settings.homepage || !Array.isArray(settings.homepage.sections) || secs.indexOf("paywall")>=0;
+    if(hasPaywall){
+      html += '<section class="section"><div class="paywall-note"><h2>💎 '+t("paywallTitle")+'</h2><p>'+t("paywallText")+'</p>'
+        + (subPlans.length? '<h3>'+t("plansTitle")+'</h3>'+subPlans.map(pl=>'<div class="plan-card"><b>'+esc(L(pl.name)||pl.id)+'</b> — '+(pl.price!=null?fmt(pl.price)+" "+t("egp"):"")+' <button class="btn btn-sm btn-teal" onclick="MG.subscribePlan(\''+esc(pl.id)+'\')">'+t("subscribe")+'</button></div>').join("") : "")
+        + '</div></section>';
+    }
   }
   const homeAds2 = adsHTML("home", "banner", 2);
   if(homeAds2 && homeAds) html += '<div class="ad-slot">'+homeAds2.split("</div>").slice(1).join("</div>")+'</div>';
-  html += '</div>';
-  $("#view").innerHTML = html;
+  /* hero is full-bleed; the rest lives in the wrap */
+  const heroHtml = (secs.indexOf("hero")>=0) ? P.hero : "";
+  const rest = html.replace(P.hero, "");
+  $("#view").innerHTML = heroHtml + '<div class="wrap">' + rest + '</div>';
   applySettings();
   observeAds();
 }
@@ -815,14 +971,377 @@ function buildPlan(){
     + '<button class="btn btn-ghost" onclick="window.print()">🖨 '+t("printPlan")+'</button></div></div>';
   $("#plan-out").innerHTML = out;
   var _po = $("#plan-out"); if(_po && _po.scrollIntoView) _po.scrollIntoView({behavior:"smooth"});
-  window._lastPlan = {title, typeName, total, days};
+  /* Keep the full day-by-day plan so Save can store it as a trip
+     (mg_trips: title, dates, days with ordered place ids + times). */
+  window._lastPlan = {title, typeName, total, days,
+    dayLists: dayLists.map(list=>list.map(p=>p.id)),
+    city: sel[0] ? sel[0].city : null,
+    coverPlaceId: sel[0] ? sel[0].id : null};
 }
 function savePlan(title, total, days){
   const pl = window._lastPlan || {title, typeName:title, total, days};
   plans.push(pl); LS.set("plans", plans);
-  toast(t("planSaved")); renderPlanner();
+  /* Save the same plan as a full trip so it shows in #/trips. */
+  if(pl.dayLists && pl.dayLists.length){
+    const trips = getTrips();
+    trips.push(tripFromPlan(pl));
+    saveTrips(trips);
+    toast(t("tripSaved"));
+  } else {
+    toast(t("planSaved"));
+  }
+  renderPlanner();
 }
 function delPlan(i){ plans.splice(i,1); LS.set("plans", plans); renderPlanner(); }
+
+/* ---------- trips (saved planner plans + a labelled sample trip) ---------- */
+const DAY_SLOTS = ["09:00", "11:30", "14:00", "16:30"];
+function slotEnd(start){
+  const parts = String(start||"09:00").split(":");
+  const h = (+parts[0]||0) + 2, m = +parts[1]||0;
+  return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");
+}
+function getTrips(){ return LS.get("trips", []); }
+function saveTrips(list){ LS.set("trips", list); }
+function tripDates(days){
+  const start = new Date(); start.setHours(0,0,0,0);
+  const end = new Date(start); end.setDate(end.getDate()+days-1);
+  return { start: start.toISOString().slice(0,10), end: end.toISOString().slice(0,10) };
+}
+function fmtDate(iso){
+  try{
+    const d = new Date(iso+"T00:00:00");
+    return d.toLocaleDateString(lang==="ar"?"ar-EG":"en-GB", { day:"numeric", month:"short" });
+  }catch(e){ return iso; }
+}
+function tripFromPlan(plan){
+  const dates = tripDates(plan.days);
+  const days = (plan.dayLists||[]).map((list,i)=>{
+    const dt = new Date(dates.start); dt.setDate(dt.getDate()+i);
+    const stops = list.map((pid,j)=>({ placeId: pid, time: DAY_SLOTS[j] || "09:00" }));
+    const govs = [...new Set(list.map(id=>{ const p=getPlace(id); return p?L(p.gov):""; }).filter(Boolean))];
+    return { date: dt.toISOString().slice(0,10), title: govs.join(" + "), stops };
+  });
+  return {
+    id: "trip-"+Date.now().toString(36),
+    title: plan.title, city: plan.city || "",
+    coverPlaceId: plan.coverPlaceId || (plan.dayLists[0] && plan.dayLists[0][0]) || "",
+    startDate: dates.start, endDate: dates.end,
+    days, createdAt: Date.now(), sample: false
+  };
+}
+/* Sample trip: real top-rated Cairo places WITH coordinates (so the map
+   can pin them). Giza Pyramids has no coordinates in the data, so it is
+   the trip cover photo only — never a stop. Day titles are real Cairo
+   quarter names. */
+const SAMPLE_TRIP_DAYS = [
+  { title: { ar: "القاهرة الإسلامية", en: "Islamic Cairo" }, stops: ["sultan-hassan-mosque", "al-rifai-mosque", "ibn-tulun-mosque"] },
+  { title: { ar: "القاهرة القبطية", en: "Coptic Cairo" }, stops: ["abu-serga-church", "coptic-museum", "nmec"] },
+  { title: { ar: "وسط البلد", en: "Downtown Cairo" }, stops: ["al-hussein-mosque", "islamic-art-museum", "abdeen-palace"] }
+];
+function buildSampleTrip(){
+  const dates = tripDates(3);
+  const days = SAMPLE_TRIP_DAYS.map((d,i)=>{
+    const dt = new Date(dates.start); dt.setDate(dt.getDate()+i);
+    return { date: dt.toISOString().slice(0,10), title: d.title, stops: d.stops.map((pid,j)=>({ placeId: pid, time: DAY_SLOTS[j] })) };
+  });
+  return { id: "trip-sample-cairo", title: { ar: "القاهرة في ٣ أيام", en: "Cairo in 3 Days" },
+    city: { ar: "القاهرة", en: "Cairo" }, coverPlaceId: "giza-pyramids",
+    startDate: dates.start, endDate: dates.end, days, createdAt: 0, sample: true };
+}
+function listTrips(){
+  const saved = getTrips();
+  if(saved.length) return saved;
+  if(LS.get("sampleDismissed", false)) return [];
+  const s = buildSampleTrip();
+  if(!s.days.every(d=>d.stops.every(st=>getPlace(st.placeId)))) return [];
+  saveTrips([s]);
+  return [s];
+}
+function dayTitle(tr, day){
+  const d = tr.days[day-1];
+  if(!d) return "";
+  if(typeof d.title==="string") return d.title;
+  if(d.title) return L(d.title);
+  const govs = [...new Set(d.stops.map(st=>{ const p=getPlace(st.placeId); return p?L(p.gov):""; }).filter(Boolean))];
+  return govs.join(" + ");
+}
+function dayCity(tr, day){
+  const d = tr.days[day-1];
+  if(!d || !d.stops.length) return "";
+  const p = getPlace(d.stops[0].placeId);
+  return p ? L(p.city) : "";
+}
+function legInfo(a, b){
+  const km = havKm(a, b);
+  if(!km) return null;
+  const walk = km <= 1.5;
+  const mins = Math.max(1, Math.round(walk ? km/5*60 : km/30*60));
+  return { km, mins, mode: walk ? "walk" : "ride" };
+}
+function legLabel(leg){
+  if(!leg) return "";
+  const unit = leg.mode==="walk" ? t("walkMin") : t("rideMin");
+  return leg.mins + " " + unit + " • " + leg.km.toFixed(1) + " " + t("kmUnit");
+}
+function dayTotalKm(stops){
+  let total = 0;
+  for(let i=1;i<stops.length;i++){
+    const a = getPlace(stops[i-1].placeId), b = getPlace(stops[i].placeId);
+    if(a && b) total += havKm(a,b);
+  }
+  return total;
+}
+function nowStopIndex(tr, dayIdx){
+  const d = tr.days[dayIdx];
+  if(!d) return -1;
+  const today = new Date().toISOString().slice(0,10);
+  if(d.date !== today) return -1;
+  const now = new Date();
+  const mins = now.getHours()*60 + now.getMinutes();
+  for(let i=0;i<d.stops.length;i++){
+    const parts = d.stops[i].time.split(":");
+    const s = (+parts[0])*60 + (+parts[1]||0);
+    if(mins>=s && mins<s+120) return i;
+  }
+  return -1;
+}
+function tripCard(tr){
+  const totalStops = tr.days.reduce((n,d)=>n+d.stops.length,0);
+  const cover = getPlace(tr.coverPlaceId || (tr.days[0] && tr.days[0].stops[0] && tr.days[0].stops[0].placeId));
+  const ph = cover ? placePhotos(cover)[0] : null;
+  const codes = tr.days.flatMap(d=>d.stops).map(st=>{
+    const p = getPlace(st.placeId);
+    if(!p) return "•";
+    const c = L(p.city) || "";
+    return lang==="ar" ? c.slice(0,3) : c.slice(0,3).toUpperCase();
+  });
+  const title = typeof tr.title==="string" ? tr.title : L(tr.title);
+  const city = typeof tr.city==="string" ? tr.city : L(tr.city);
+  return '<article class="trip-card" onclick="location.hash=\'#/trip/'+tr.id+'/day/1\'">'
+    + '<div class="trip-cover">'
+    + (ph ? '<img src="'+esc(ph.thumb||ph.url)+'" alt="" loading="lazy" onerror="this.remove()">' : "")
+    + (tr.sample ? '<span class="trip-sample">'+esc(t("sampleTrip"))+'</span>' : "")
+    + '<span class="trip-dates">'+esc(fmtDate(tr.startDate))+' — '+esc(fmtDate(tr.endDate))+'</span></div>'
+    + '<div class="trip-body"><h3>'+esc(title)+'</h3>'
+    + '<div class="trip-meta">'+esc(city)+' • '+tr.days.length+' '+t("days")+' • '+totalStops+' '+t("stops")+'</div>'
+    + '<div class="trip-progress">'+codes.map((c,i)=>'<span class="tp-dot'+(i===0?" done":"")+'" style="left:'+(codes.length>1 ? (i/(codes.length-1)*100) : 50)+'%"></span>').join("")+'</div>'
+    + '<div class="trip-stop-codes">'+codes.map(c=>'<span>'+esc(c)+'</span>').join("")+'</div>'
+    + '<div class="trip-actions"><button class="btn btn-teal" type="button" onclick="event.stopPropagation();location.hash=\'#/trip/'+tr.id+'/day/1\'">'+t("viewDayPlan")+'</button>'
+    + '<button class="btn btn-ghost" type="button" onclick="event.stopPropagation();location.hash=\'#/trip/'+tr.id+'/map/1\'">'+t("viewMap")+'</button></div>'
+    + '</div></article>';
+}
+function renderTrips(){
+  const trips = listTrips();
+  let html = '<div class="wrap"><section class="section"><div class="trips-head"><h2>'+t("trips")+'</h2>'
+    + '<button class="add-trip-btn" type="button" onclick="location.hash=\'#/planner\'" aria-label="+">+</button></div>';
+  if(!trips.length){
+    html += '<div class="panel"><p class="muted">'+t("noTripsYet")+'</p>'
+      + '<button class="btn btn-teal" type="button" onclick="location.hash=\'#/planner\'">'+t("startPlanning")+'</button></div>';
+  } else {
+    if(trips.some(x=>x.sample)) html += '<p class="muted small">ℹ️ '+t("sampleTripNote")+'</p>';
+    html += trips.map(tripCard).join("");
+  }
+  html += '</section></div>';
+  $("#view").innerHTML = html;
+  try{ window.scrollTo(0,0); }catch(e){}
+}
+function delTrip(id){
+  const all = getTrips();
+  const wasSample = all.some(x=>x.id===id && x.sample);
+  if(wasSample) LS.set("sampleDismissed", true);
+  saveTrips(all.filter(x=>x.id!==id));
+  location.hash = "#/trips";
+}
+function optimizeDay(id, day){
+  const trips = getTrips();
+  const tr = trips.find(x=>x.id===id);
+  if(!tr || !tr.days[day-1] || tr.days[day-1].stops.length < 3) return;
+  const d = tr.days[day-1];
+  const remaining = d.stops.slice(1);
+  const ordered = [d.stops[0]];
+  while(remaining.length){
+    const last = getPlace(ordered[ordered.length-1].placeId);
+    let best = 0, bestKm = Infinity;
+    remaining.forEach((st,i)=>{
+      const p = getPlace(st.placeId);
+      const km = (last && p) ? havKm(last, p) : 0;
+      if(km < bestKm){ bestKm = km; best = i; }
+    });
+    ordered.push(remaining.splice(best,1)[0]);
+  }
+  d.stops = ordered;
+  d.stops.forEach((st,i)=>{ st.time = DAY_SLOTS[i] || "09:00"; });
+  saveTrips(trips);
+  toast(t("routeOptimized"));
+  renderTripMap(id, day);
+}
+
+/* ---------- trip map (Leaflet + OSM, SVG schematic fallback) ---------- */
+let _leafletLoading = null;
+function loadLeaflet(){
+  if(window.L) return Promise.resolve(true);
+  if(_leafletLoading) return _leafletLoading;
+  _leafletLoading = new Promise((resolve)=>{
+    let done = false;
+    const finish = (ok)=>{ if(!done){ done = true; resolve(!!ok); } };
+    try{
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+      document.head.appendChild(link);
+      const s = document.createElement("script");
+      s.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+      s.onload = ()=>finish(true);
+      s.onerror = ()=>finish(false);
+      document.head.appendChild(s);
+    }catch(e){ finish(false); }
+    setTimeout(()=>finish(!!window.L), 6000);
+  });
+  return _leafletLoading;
+}
+function renderSchematicMap(shell, stops){
+  if(!shell) return;
+  const W = 400, H = 340, PAD = 36;
+  const lats = stops.map(p=>p.lat), lngs = stops.map(p=>p.lng);
+  const minLat = Math.min.apply(null,lats), maxLat = Math.max.apply(null,lats);
+  const minLng = Math.min.apply(null,lngs), maxLng = Math.max.apply(null,lngs);
+  const spanLat = Math.max(0.001, maxLat-minLat), spanLng = Math.max(0.001, maxLng-minLng);
+  const xy = stops.map(p=>({
+    x: PAD + (p.lng-minLng)/spanLng*(W-2*PAD),
+    y: PAD + (1-(p.lat-minLat)/spanLat)*(H-2*PAD)
+  }));
+  const pts = xy.map(o=>o.x.toFixed(1)+","+o.y.toFixed(1)).join(" ");
+  shell.innerHTML = '<svg class="map-schematic" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(t("mapNote"))+'">'
+    + '<rect width="'+W+'" height="'+H+'" fill="#efe9d8"/>'
+    + '<g stroke="#d9cba6" stroke-width="10" stroke-linecap="round"><path d="M0 90 H400 M0 210 H400 M90 0 V340 M250 0 V340"/></g>'
+    + '<g stroke="#ffffff" stroke-width="2"><path d="M0 90 H400 M0 210 H400 M90 0 V340 M250 0 V340"/></g>'
+    + '<rect x="270" y="230" width="110" height="80" rx="8" fill="#cfe3c0" opacity=".7"/>'
+    + '<polyline class="map-route" points="'+pts+'" fill="none" stroke="#5b3a1e" stroke-width="3" stroke-dasharray="8 6"/>'
+    + xy.map((o,i)=>'<g class="map-pin"><rect x="'+(o.x-14)+'" y="'+(o.y-14)+'" width="28" height="28" rx="8" fill="'+(i===0?"#c9a227":"#5b3a1e")+'" stroke="#fff" stroke-width="2"/><text x="'+o.x+'" y="'+(o.y+5)+'" text-anchor="middle" font-size="14" font-weight="bold" fill="#fff">'+(i+1)+'</text></g>').join("")
+    + '</svg><span class="map-note">'+esc(t("mapNote"))+'</span>';
+}
+function initTripMap(stops){
+  const shell = $("#trip-map-shell");
+  if(!shell) return;
+  const withCoords = stops.filter(p=>p.lat!=null && p.lng!=null);
+  if(!withCoords.length){
+    shell.innerHTML = '<div style="padding:20px" class="muted">'+t("noResults")+'</div>';
+    return;
+  }
+  /* Schematic first (instant, works offline); Leaflet upgrades it when loaded. */
+  renderSchematicMap(shell, withCoords);
+  loadLeaflet().then(ok=>{
+    const shellNow = $("#trip-map-shell");
+    if(!shellNow || !ok || !window.L) return;
+    shellNow.innerHTML = '<div id="trip-map" style="height:340px"></div>';
+    const el = $("#trip-map");
+    if(!el) return;
+    try{
+      const map = window.L.map(el, { scrollWheelZoom: false }).setView([withCoords[0].lat, withCoords[0].lng], 13);
+      window.L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+      }).addTo(map);
+      const latlngs = [];
+      withCoords.forEach((p,i)=>{
+        const icon = window.L.divIcon({ className: "", html: '<div class="map-pin" style="background:'+(i===0?"#c9a227":"#5b3a1e")+';color:#fff;width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:900;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)">'+(i+1)+'</div>', iconSize: [28,28], iconAnchor: [14,14] });
+        window.L.marker([p.lat, p.lng], { icon }).addTo(map).bindPopup(esc(placeText(p,"name")));
+        latlngs.push([p.lat, p.lng]);
+      });
+      if(latlngs.length>1){
+        window.L.polyline(latlngs, { color: "#5b3a1e", weight: 3, dashArray: "8 6", className: "map-route" }).addTo(map);
+        map.fitBounds(window.L.latLngBounds(latlngs).pad(0.25));
+      }
+      el.setAttribute("data-leaflet", "1");
+    }catch(e){ renderSchematicMap(shellNow, withCoords); }
+  });
+}
+function renderTripMap(id, day){
+  const tr = listTrips().find(x=>x.id===id);
+  if(!tr){ location.hash = "#/trips"; return; }
+  day = Math.max(1, Math.min(tr.days.length, day||1));
+  const d = tr.days[day-1];
+  const stops = d.stops.map(st=>getPlace(st.placeId)).filter(Boolean);
+  const totalKm = dayTotalKm(d.stops);
+  const nowIdx = nowStopIndex(tr, day-1);
+  const city = dayCity(tr, day);
+  const html = '<div class="wrap"><section class="section">'
+    + '<div class="trip-map-bar"><button class="back-btn" type="button" onclick="location.hash=\'#/trip/'+tr.id+'/day/'+day+'\'">←</button>'
+    + '<span class="day-pill">'+t("day").toUpperCase()+' '+pad2(day)+' | '+esc(city)+', EG</span>'
+    + '<button class="back-btn" type="button" style="margin-inline-start:auto" onclick="location.hash=\'#/trip/'+tr.id+'/day/'+day+'\'" aria-label="'+esc(t("viewDayPlan"))+'">📅</button></div>'
+    + '<div class="map-shell" id="trip-map-shell"><div id="trip-map" style="height:340px"></div></div>'
+    + '<div class="stops-sheet"><div class="stops-head"><div><h2>'+t("todaysStops")+'</h2><div class="muted">'+d.stops.length+' '+t("places")+' • '+totalKm.toFixed(1)+' '+t("kmUnit")+'</div></div>'
+    + '<button class="opt-link" type="button" onclick="MG.optimizeDay(\''+tr.id+'\','+day+')">'+t("optimizeRoute")+'</button></div>'
+    + d.stops.map((st,i)=>{
+        const p = getPlace(st.placeId);
+        if(!p) return "";
+        const isNow = i===nowIdx;
+        return '<div class="stop-row'+(isNow?" now":"")+'"><span class="stop-num">'+(i+1)+'</span>'
+          + '<div class="stop-info"><b>'+esc(placeText(p,"name"))+'</b><span>'+esc(st.time)+' - '+esc(slotEnd(st.time))+'</span></div>'
+          + (isNow ? '<button class="stop-nav" type="button" onclick="window.open(\''+mapsUrl(p)+'\',\'_blank\')" aria-label="➤">➤</button>'
+                   : '<span class="stop-clock">◷</span>')
+          + '</div>';
+      }).join("")
+    + '<div style="margin-top:12px"><button class="btn btn-teal btn-block" type="button" onclick="location.hash=\'#/trip/'+tr.id+'/day/'+day+'\'">'+t("viewDayPlan")+'</button></div>'
+    + '</div></section></div>';
+  $("#view").innerHTML = html;
+  try{ window.scrollTo(0,0); }catch(e){}
+  initTripMap(stops);
+}
+function renderTripDay(id, day){
+  const tr = listTrips().find(x=>x.id===id);
+  if(!tr){ location.hash = "#/trips"; return; }
+  day = Math.max(1, Math.min(tr.days.length, day||1));
+  const d = tr.days[day-1];
+  const title = typeof tr.title==="string" ? tr.title : L(tr.title);
+  const city = dayCity(tr, day);
+  const nowIdx = nowStopIndex(tr, day-1);
+  const html = '<div class="wrap"><section class="section">'
+    + '<p><a href="#/trips">← '+t("trips")+'</a></p>'
+    + '<div class="trip-map-bar"><button class="back-btn" type="button" onclick="location.hash=\'#/trips\'">←</button>'
+    + '<div><b style="font-size:19px">'+esc(title)+'</b><div class="muted small">'+esc(fmtDate(tr.startDate))+' — '+esc(fmtDate(tr.endDate))+'</div></div></div>'
+    + '<div class="day-tabs">'
+    + tr.days.map((dd,i)=>'<button class="day-tab'+(i+1===day?" active":"")+'" type="button" onclick="location.hash=\'#/trip/'+tr.id+'/day/'+(i+1)+'\'">'+t("day").toUpperCase()+'<b>'+pad2(i+1)+'</b></button>').join("")
+    + '</div>'
+    + '<div class="day-kicker">'+t("day").toUpperCase()+' '+pad2(day)+' • '+esc(city).toUpperCase()+'</div>'
+    + '<h2 class="day-title">'+esc(dayTitle(tr, day))+'</h2>'
+    + '<div class="timeline">'
+    + d.stops.map((st,i)=>{
+        const p = getPlace(st.placeId);
+        if(!p) return "";
+        const prev = i>0 ? getPlace(d.stops[i-1].placeId) : null;
+        const leg = prev ? legInfo(prev, p) : null;
+        const ph = placePhotos(p)[0];
+        const thumb = ph ? '<img class="tl-thumb" src="'+esc(ph.thumb||ph.url)+'" alt="" loading="lazy" onerror="this.remove()">' : '<span class="tl-thumb-fallback">'+(catOf(p.cat)?catOf(p.cat).icon:"📍")+'</span>';
+        const desc = placeText(p,"desc");
+        return '<div class="tl-item'+(i===nowIdx?" now":"")+'"><div class="tl-time">'+esc(st.time)+'</div>'
+          + '<div class="tl-card" onclick="location.hash=\'#/place/'+p.id+'\'"><div class="tl-text"><h3>'+esc(placeText(p,"name"))+'</h3>'
+          + (desc? '<p>'+esc(desc.slice(0,90))+(desc.length>90?"…":"")+'</p>' : "")
+          + (leg? '<div class="tl-leg">▲ '+esc(legLabel(leg))+'</div>' : "")
+          + '</div>'+thumb+'</div></div>';
+      }).join("")
+    + '</div>'
+    + '<div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button class="btn btn-teal" type="button" onclick="location.hash=\'#/trip/'+tr.id+'/map/'+day+'\'">🗺 '+t("viewMap")+'</button>'
+    + '<button class="btn btn-ghost" type="button" onclick="MG.delTrip(\''+tr.id+'\')">'+t("deleteTrip")+'</button></div>'
+    + '</section></div>';
+  $("#view").innerHTML = html;
+  try{ window.scrollTo(0,0); }catch(e){}
+}
+
+/* ---------- account ---------- */
+function renderAccount(){
+  const trips = listTrips();
+  const html = '<div class="wrap"><section class="section"><h2>👤 '+t("account")+'</h2>'
+    + '<div class="acct-row"><span class="acct-ic">🌐</span><b>'+t("language")+'</b><button class="btn btn-sm btn-ghost" type="button" onclick="MG.showLangScreen()">'+esc(langDef(lang).native||lang)+'</button></div>'
+    + '<div class="acct-row"><span class="acct-ic">♥</span><b>'+t("favTitle")+'</b><span class="muted">'+fmt(favs.size)+' '+t("places")+'</span><a class="btn btn-sm btn-ghost" href="#/favorites">'+t("details")+'</a></div>'
+    + '<div class="acct-row"><span class="acct-ic">✈</span><b>'+t("trips")+'</b><span class="muted">'+fmt(trips.length)+'</span><a class="btn btn-sm btn-ghost" href="#/trips">'+t("details")+'</a></div>'
+    + '<div class="acct-row"><span class="acct-ic">📷</span><b>'+t("photoCredits")+'</b><a class="btn btn-sm btn-ghost" href="#/credits">'+t("details")+'</a></div>'
+    + '<div class="acct-row"><span class="acct-ic">ℹ️</span><b>'+t("aboutApp")+'</b><span class="muted">MasrGuide v2.1 • '+fmt(meta.totalPlaces||places.length)+' '+t("places")+'</span></div>'
+    + '</section></div>';
+  $("#view").innerHTML = html;
+  try{ window.scrollTo(0,0); }catch(e){}
+}
 
 /* ---------- favorites ---------- */
 function renderFavorites(){
@@ -1229,14 +1748,21 @@ function boot(){
   initFirebase();
   render();
   mountBot();
+  /* PWA: register the service worker (skipped offline / in jsdom). */
+  try{
+    if("serviceWorker" in navigator && location.protocol.indexOf("http")===0){
+      navigator.serviceWorker.register("sw.js").catch(function(){});
+    }
+  }catch(e){}
 }
 window.MG_t = k => t(k);
 return {
-  boot, setLang, showLangScreen, toggleMenu, toggleFav, toggleTripSel: toggleTrip,
+  boot, setLang, showLangScreen, showNotifications, toggleFav, toggleTripSel: toggleTrip,
   openCat, searchHome, setRate, submitRating, bookTicket, buildPlan, savePlan, delPlan,
-  subscribePlan, toggleAdVideo, botToggle, botStart, botAddToPlanner,
+  delTrip, optimizeDay, subscribePlan, toggleAdVideo, botToggle, botStart, botAddToPlanner,
   _bot: ()=>bot, _botConfig: botConfig, _botGenerate: botGeneratePlan, _botPacking: botPackingFor,
   _setAds: (a)=>{ ads = a || []; },
+  _trips: ()=>listTrips(), _sampleTrip: buildSampleTrip,
   _state: ()=>({ places, services, categories, ads, settings, lang, fdb: !!fdb })
 };
 })();

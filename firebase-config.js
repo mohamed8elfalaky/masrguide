@@ -11,5 +11,3 @@ window.MG_FIREBASE_CONFIG = {
   messagingSenderId: "36476864001",
   appId: "1:36476864001:web:9e105f9dd07acfa74ee200"
 };
-/* Admin site: https://mohamed8elfalaky.github.io/masrguide-admin/ */
-window.MG_ADMIN_URL = "https://mohamed8elfalaky.github.io/masrguide-admin/";

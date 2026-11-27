@@ -204,6 +204,7 @@ window.MG_I18N = {
   botFreeDay: {ar:"يوم حر", en:"Free day", fr:"Jour libre", de:"Freier Tag", es:"Día libre", it:"Giorno libero", ru:"Свободный день", zh:"自由活动日", ja:"フリーの日", tr:"Serbest gün", pt:"Dia livre"},
   botSuggested: {ar:"أماكن مقترحة", en:"Suggested places", fr:"Lieux suggérés", de:"Vorgeschlagene Orte", es:"Lugares sugeridos", it:"Luoghi suggeriti", ru:"Предложенные места", zh:"推荐景点", ja:"おすすめの場所", tr:"Önerilen yerler", pt:"Locais sugeridos"},
   botDays: {ar:"أيام", en:"days", fr:"jours", de:"Tage", es:"días", it:"giorni", ru:"дней", zh:"天", ja:"日間", tr:"gün", pt:"dias"},
+  mapLoading: {ar:"جارٍ تحميل الخريطة الحقيقية…", en:"Loading the real map…", fr:"Chargement de la carte réelle…", de:"Echte Karte wird geladen…", es:"Cargando el mapa real…", it:"Caricamento della mappa reale…", ru:"Загрузка настоящей карты…", zh:"正在加载真实地图…", ja:"実際の地図を読み込み中…", tr:"Gerçek harita yükleniyor…", pt:"A carregar o mapa real…"},
   navExplore: {ar:"استكشف", en:"Explore", fr:"Explorer", de:"Entdecken", es:"Explorar", it:"Esplora", ru:"Открыть", zh:"探索", ja:"探す", tr:"Keşfet", pt:"Explorar"},
   navTrips: {ar:"رحلتي", en:"My Trips", fr:"Mes voyages", de:"Meine Reisen", es:"Mis viajes", it:"I miei viaggi", ru:"Мои поездки", zh:"我的行程", ja:"マイ旅行", tr:"Seyahatlerim", pt:"As minhas viagens"},
   navAccount: {ar:"حسابي", en:"My Account", fr:"Mon compte", de:"Mein Konto", es:"Mi cuenta", it:"Il mio account", ru:"Мой аккаунт", zh:"我的账户", ja:"アカウント", tr:"Hesabım", pt:"A minha conta"},

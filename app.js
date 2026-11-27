@@ -62,7 +62,9 @@ function placeText(p, field){
 }
 
 /* ---------- state ---------- */
-let lang = LS.get("lang", null);
+/* Site opens in Arabic (RTL) by default on first load; the language pill
+   switches it and the choice persists in localStorage. */
+let lang = LS.get("lang", "ar");
 let places = [];
 let services = [];
 let categories = [];
@@ -83,6 +85,9 @@ let _rate = 5;
 let _adSeen = new Set();
 
 /* ---------- settings (DB-driven; bundled defaults are seed only) ---------- */
+/* v2.2 hero photo: Giza pyramids + camel in the foreground (Unsplash,
+   no attribution needed). An admin-set homepage.hero.image overrides it. */
+const HERO_PHOTO_URL = "https://images.unsplash.com/photo-1707665472964-dc28345c5eb8?q=80&w=1200&auto=format&fit=crop";
 const DEFAULT_SETTINGS = {
   siteName: "MasrGuide",
   logo: "",
@@ -101,7 +106,8 @@ const DEFAULT_SETTINGS = {
     ],
     hero: {
       title: { ar: "اكتشف مصر بطريقتك الخاصة", en: "Discover Egypt your own way" },
-      subtitle: { ar: "أماكن تستحق الزيارة، وتجارب لا تُنسى.", en: "Places worth visiting, experiences never to forget." }
+      subtitle: { ar: "أماكن تستحق الزيارة، وتجارب لا تُنسى.", en: "Places worth visiting, experiences never to forget." },
+      image: HERO_PHOTO_URL
     }
   },
   ui: {}
@@ -562,16 +568,12 @@ function toggleTrip(id){
 }
 
 /* ---------- home (reference layout) ---------- */
-/* Hero photo: a real licensed pyramids photo from the data — the
-   Spelterini aerial photo of the Giza pyramids (Public domain) on the
-   giza-pyramids place. An admin-set homepage.hero.image overrides it. */
+/* Hero photo: the Unsplash pyramids + camel photo (v2.2, the owner's
+   reference). An admin-set homepage.hero.image overrides it. */
 function heroPhoto(){
   const h = settings.homepage && settings.homepage.hero;
   if(h && h.image) return h.image;
-  const g = getPlace("giza-pyramids");
-  const ph = g ? placePhotos(g) : [];
-  const sp = ph.find(x=>/spelterini/i.test(x.file||"")) || ph[0];
-  return sp ? (sp.thumb || sp.url) : "";
+  return HERO_PHOTO_URL;
 }
 /* Short category label for the card band: strip the common "سياحة "
    prefix (ar) / " Tourism" suffix (en) so the band reads like the
@@ -581,8 +583,15 @@ function catShort(c){
   if(lang==="ar") return n.replace(/^سياحة\s+/,"") || n;
   return n.replace(/\s+Tourism$/i,"") || n;
 }
-/* Category card image: first photo of the top-rated place in it. */
-function catPhoto(catId){
+/* Category card image: the CURATED image stored on the category itself
+   (mg_categories `image`, editable from the admin). The old behaviour —
+   first photo of the top-rated place — put a garden-eel photo (a pale
+   snake-like sea creature from the "Eel Garden" diving place) on the
+   sports card, so it is kept only as a fallback for categories that
+   have no curated image yet. */
+function catPhoto(c){
+  if(c && c.image) return c.image;
+  const catId = c && c.id;
   const list = places.filter(p=>p.cat===catId && placePhotos(p).length)
     .sort((a,b)=>(avgRating(b)||0)-(avgRating(a)||0));
   if(!list.length) return null;
@@ -591,7 +600,7 @@ function catPhoto(catId){
 }
 function catCard(c){
   const n = places.filter(p=>p.cat===c.id).length;
-  const img = catPhoto(c.id);
+  const img = catPhoto(c);
   const photo = img
     ? '<div class="cat-photo"><img src="'+esc(img)+'" alt="" loading="lazy" onerror="this.remove()"></div>'
     : '<div class="cat-photo"><span class="cat-fallback">'+(c.icon||"📍")+'</span></div>';
@@ -636,7 +645,7 @@ function renderHome(){
   const P = {};
   P.hero = '<section class="hero-photo">'
     + (heroImg ? '<img class="hero-img" src="'+esc(heroImg)+'" alt="" onerror="this.remove()">' : "")
-    + '<div class="hero-shade"></div><div class="hero-inner"><h1>'+esc(heroText("title"))+'</h1><p>'+esc(heroText("subtitle"))+'</p>'
+    + '<div class="hero-shade"></div><div class="hero-inner"><h1>'+esc(heroText("title"))+'</h1><span class="hero-rule"></span><p>'+esc(heroText("subtitle"))+'</p>'
     + '<div class="searchbar"><input id="home-q" placeholder="'+esc(t("searchPhShort"))+'" onkeydown="if(event.key===\'Enter\')MG.searchHome()" aria-label="'+esc(t("search"))+'">'
     + '<button class="search-go" type="button" onclick="MG.searchHome()" aria-label="'+esc(t("search"))+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></button></div></div></section>';
   P.categories = '<section class="section"><div class="section-head"><h2><svg class="sec-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5z"/></svg>'+t("exploreByType")+'</h2>'+va+'</div><div class="cat-grid">'
@@ -868,16 +877,28 @@ function renderCredits(){
       rows.push({ place: p, ph });
     });
   });
+  /* Curated category images (v2.2) also need attribution when CC-BY/SA. */
+  categories.forEach(c=>{
+    if(!c.image) return;
+    const ph = { thumb: c.image, url: c.image, author: c.imageAuthor || "",
+      license: c.imageLicense || "", licenseUrl: c.imageLicenseUrl || "",
+      source: c.imageSource || "", sourceUrl: c.imageSourceUrl || "" };
+    if(!needsAttribution(ph.license)) return;
+    rows.push({ label: L(c.name), ph });
+  });
   let html = '<div class="wrap"><section class="section"><p><a href="#/home">← '+t("home")+'</a></p>'
     + '<h2>📷 '+t("creditsTitle")+'</h2><p class="muted">'+t("creditsIntro")+'</p>';
   if(!rows.length){
     html += '<p class="muted">'+t("creditsNone")+'</p>';
   } else {
     html += '<div style="overflow:auto"><table class="credits-table"><tr><th></th><th>'+t("creditsPlace")+'</th><th>'+t("creditsPhotographer")+'</th><th>'+t("creditsSource")+'</th><th>'+t("creditsLicense")+'</th><th>'+t("creditsOriginal")+'</th></tr>'
-      + rows.map(({place, ph})=>{
+      + rows.map(({place, label, ph})=>{
           const orig = ph.sourceUrl || ph.url || "";
+          const nameCell = place
+            ? '<a href="#/place/'+place.id+'">'+esc(placeText(place,"name"))+'</a>'
+            : esc(label || "");
           return '<tr><td>'+(ph.thumb||ph.url? '<img src="'+esc(ph.thumb||ph.url)+'" alt="" loading="lazy">' : "")+'</td>'
-            + '<td><a href="#/place/'+place.id+'">'+esc(placeText(place,"name"))+'</a></td>'
+            + '<td>'+nameCell+'</td>'
             + '<td>'+esc(ph.author||"—")+'</td>'
             + '<td>'+esc(ph.source||"Wikimedia Commons")+'</td>'
             + '<td><a href="'+esc(licenseDeed(ph.license))+'" target="_blank" rel="noopener">'+esc(ph.license||"—")+'</a></td>'
@@ -1110,11 +1131,13 @@ function tripCard(tr){
   const totalStops = tr.days.reduce((n,d)=>n+d.stops.length,0);
   const cover = getPlace(tr.coverPlaceId || (tr.days[0] && tr.days[0].stops[0] && tr.days[0].stops[0].placeId));
   const ph = cover ? placePhotos(cover)[0] : null;
-  const codes = tr.days.flatMap(d=>d.stops).map(st=>{
+  /* Stop numbers (1..N): the old 3-char city codes truncated every label
+     to "الق" (all stops are in Cairo) and were unreadable. The full place
+     name stays in the title attribute. */
+  const codes = tr.days.flatMap(d=>d.stops).map((st,i)=>String(i+1));
+  const codeTitles = tr.days.flatMap(d=>d.stops).map(st=>{
     const p = getPlace(st.placeId);
-    if(!p) return "•";
-    const c = L(p.city) || "";
-    return lang==="ar" ? c.slice(0,3) : c.slice(0,3).toUpperCase();
+    return p ? placeText(p,"name") : "";
   });
   const title = typeof tr.title==="string" ? tr.title : L(tr.title);
   const city = typeof tr.city==="string" ? tr.city : L(tr.city);
@@ -1126,7 +1149,7 @@ function tripCard(tr){
     + '<div class="trip-body"><h3>'+esc(title)+'</h3>'
     + '<div class="trip-meta">'+esc(city)+' • '+tr.days.length+' '+t("days")+' • '+totalStops+' '+t("stops")+'</div>'
     + '<div class="trip-progress">'+codes.map((c,i)=>'<span class="tp-dot'+(i===0?" done":"")+'" style="left:'+(codes.length>1 ? (i/(codes.length-1)*100) : 50)+'%"></span>').join("")+'</div>'
-    + '<div class="trip-stop-codes">'+codes.map(c=>'<span>'+esc(c)+'</span>').join("")+'</div>'
+    + '<div class="trip-stop-codes">'+codes.map((c,i)=>'<span style="left:'+(codes.length>1 ? (i/(codes.length-1)*100) : 50)+'%" title="'+esc(codeTitles[i]||"")+'">'+esc(c)+'</span>').join("")+'</div>'
     + '<div class="trip-actions"><button class="btn btn-teal" type="button" onclick="event.stopPropagation();location.hash=\'#/trip/'+tr.id+'/day/1\'">'+t("viewDayPlan")+'</button>'
     + '<button class="btn btn-ghost" type="button" onclick="event.stopPropagation();location.hash=\'#/trip/'+tr.id+'/map/1\'">'+t("viewMap")+'</button></div>'
     + '</div></article>';
@@ -1179,28 +1202,47 @@ function optimizeDay(id, day){
 
 /* ---------- trip map (Leaflet + OSM, SVG schematic fallback) ---------- */
 let _leafletLoading = null;
+/* Leaflet CDNs in order: jsDelivr first, unpkg as fallback. */
+const LEAFLET_CDNS = [
+  { css: "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css", js: "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" },
+  { css: "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css", js: "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" }
+];
+/* Load Leaflet with CDN fallback. The old loader had two live defects:
+   a 6s timeout that could resolve "failed" while the script was still
+   loading, and a cached promise that never retried — so the map stayed on
+   the SVG schematic forever. Now a failure clears the cache (the next map
+   visit retries), and the schematic shows a "loading the real map" note
+   until the load actually fails. */
 function loadLeaflet(){
   if(window.L) return Promise.resolve(true);
   if(_leafletLoading) return _leafletLoading;
   _leafletLoading = new Promise((resolve)=>{
-    let done = false;
-    const finish = (ok)=>{ if(!done){ done = true; resolve(!!ok); } };
-    try{
-      const link = document.createElement("link");
-      link.rel = "stylesheet";
-      link.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
-      document.head.appendChild(link);
-      const s = document.createElement("script");
-      s.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
-      s.onload = ()=>finish(true);
-      s.onerror = ()=>finish(false);
-      document.head.appendChild(s);
-    }catch(e){ finish(false); }
-    setTimeout(()=>finish(!!window.L), 6000);
+    let i = 0, done = false;
+    const fail = ()=>{ if(!done){ done = true; _leafletLoading = null; resolve(false); } };
+    const tryNext = ()=>{
+      if(done) return;
+      if(i >= LEAFLET_CDNS.length) return fail();
+      const cdn = LEAFLET_CDNS[i++];
+      try{
+        const link = document.createElement("link");
+        link.rel = "stylesheet"; link.href = cdn.css;
+        document.head.appendChild(link);
+        const s = document.createElement("script");
+        s.src = cdn.js;
+        s.onload = ()=>{ if(!done){ if(window.L){ done = true; resolve(true); } else tryNext(); } };
+        s.onerror = ()=>tryNext();
+        document.head.appendChild(s);
+      }catch(e){ tryNext(); }
+    };
+    tryNext();
+    /* Guard against a hung request (no load, no error): fail after 20s so
+       the schematic note can switch to the offline label. A normal CDN
+       load finishes in seconds, well before this. */
+    setTimeout(()=>{ if(!done){ if(window.L){ done = true; resolve(true); } else fail(); } }, 20000);
   });
   return _leafletLoading;
 }
-function renderSchematicMap(shell, stops){
+function renderSchematicMap(shell, stops, noteKey){
   if(!shell) return;
   const W = 400, H = 340, PAD = 36;
   const lats = stops.map(p=>p.lat), lngs = stops.map(p=>p.lng);
@@ -1219,7 +1261,7 @@ function renderSchematicMap(shell, stops){
     + '<rect x="270" y="230" width="110" height="80" rx="8" fill="#cfe3c0" opacity=".7"/>'
     + '<polyline class="map-route" points="'+pts+'" fill="none" stroke="#5b3a1e" stroke-width="3" stroke-dasharray="8 6"/>'
     + xy.map((o,i)=>'<g class="map-pin"><rect x="'+(o.x-14)+'" y="'+(o.y-14)+'" width="28" height="28" rx="8" fill="'+(i===0?"#c9a227":"#5b3a1e")+'" stroke="#fff" stroke-width="2"/><text x="'+o.x+'" y="'+(o.y+5)+'" text-anchor="middle" font-size="14" font-weight="bold" fill="#fff">'+(i+1)+'</text></g>').join("")
-    + '</svg><span class="map-note">'+esc(t("mapNote"))+'</span>';
+    + '</svg><span class="map-note">'+esc(t(noteKey || "mapNote"))+'</span>';
 }
 function initTripMap(stops){
   const shell = $("#trip-map-shell");
@@ -1229,11 +1271,13 @@ function initTripMap(stops){
     shell.innerHTML = '<div style="padding:20px" class="muted">'+t("noResults")+'</div>';
     return;
   }
-  /* Schematic first (instant, works offline); Leaflet upgrades it when loaded. */
-  renderSchematicMap(shell, withCoords);
+  /* Schematic first (instant, works offline); Leaflet upgrades it when loaded.
+     The note says "loading the real map" until the load actually fails. */
+  renderSchematicMap(shell, withCoords, "mapLoading");
   loadLeaflet().then(ok=>{
     const shellNow = $("#trip-map-shell");
-    if(!shellNow || !ok || !window.L) return;
+    if(!shellNow) return;
+    if(!ok || !window.L){ renderSchematicMap(shellNow, withCoords, "mapNote"); return; }
     shellNow.innerHTML = '<div id="trip-map" style="height:340px"></div>';
     const el = $("#trip-map");
     if(!el) return;
@@ -1254,7 +1298,7 @@ function initTripMap(stops){
         map.fitBounds(window.L.latLngBounds(latlngs).pad(0.25));
       }
       el.setAttribute("data-leaflet", "1");
-    }catch(e){ renderSchematicMap(shellNow, withCoords); }
+    }catch(e){ renderSchematicMap(shellNow, withCoords, "mapNote"); }
   });
 }
 function renderTripMap(id, day){

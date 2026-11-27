@@ -2,11 +2,11 @@
    Cache-first for the same-origin app shell (versioned cache), network-first
    for Firestore / Google APIs with a cache fallback, stale-while-revalidate
    for Wikimedia photo thumbs. Bump CACHE on every app-shell release. */
-const CACHE = "masrguide-v2-3";
+const CACHE = "masrguide-v2-4";
 const SHELL = [
   "./", "./index.html",
-  "./styles.css?v=2.1", "./app.js?v=2.1", "./i18n-v2.js?v=2.1",
-  "./data-v2.js?v=2.1", "./firebase-config.js?v=2.1",
+  "./styles.css?v=2.2", "./app.js?v=2.2", "./i18n-v2.js?v=2.2",
+  "./data-v2.js?v=2.2", "./firebase-config.js?v=2.2",
   "./manifest.json",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-512-maskable.png"
 ];

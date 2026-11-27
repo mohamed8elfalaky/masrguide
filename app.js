@@ -286,6 +286,63 @@ function avgRating(p){
 }
 function totalReviews(p){ return (p.reviews||0) + (ratings[p.id]||[]).length; }
 function isFeatured(p){ return !!p.featured; }
+/* ============================================================================
+   MasrGuide — PHONES patch (v2.2 follow-up, NOT yet applied)
+   ----------------------------------------------------------------------------
+   HOW TO APPLY: see phones-PATCH-NOTES.md next to this file. It lists the
+   edits with EXACT anchors (grep-verified against public/app.js as it stood
+   on 2026-11-28 ~01:40 EET — the file already contains the v2.2 hero
+   changes; the parent re-verifies every anchor before applying).
+   This file is the NEW CODE only. Nothing in it is live until applied.
+
+   What it adds:
+   1. telHref(phone) — strips everything but digits and a leading "+" so
+      the tel: link is always clean, even if the stored number has spaces
+      or dashes (e.g. "+20 2 2791 7000" -> "tel:+20227917000").
+   2. callBtn(item) — a "📞 <number>" call button (tel: link) shown ONLY
+      when the item has a VERIFIED phone (phone set AND phoneVerified
+      === true). Nothing is rendered when the phone is missing or
+      unverified — no dead button, no guessed number.
+   3. The button is added to every nearby-service row (svcBlock) on the
+      place page, next to the directions button from the directions patch.
+
+   Data contract (from phones-update.json, merged into data-v2.js):
+   services may carry: phone (string, as displayed publicly, or null),
+   phoneSource (URL or "OSM phone tag (node/way <id>)", or null),
+   phoneVerified (true | false), phoneNote ("branch" | "hotline" |
+   "WhatsApp only" | "no documented number").
+   The button NEVER uses a phone without phoneVerified === true.
+   NOTHING is hardcoded: every number comes from the data fields.
+
+   Composition with the DIRECTIONS patch: both patches touch the same
+   svcBlock line. This patch gives BOTH variants in phones-PATCH-NOTES.md
+   (directions applied first, or phones applied first). The helper below
+   works on ANY item with phone/phoneVerified — so when the nearby-services
+   (OSM) patch lands, its rows get a call button too if they render through
+   svcBlock or call callBtn() themselves.
+   ========================================================================== */
+
+/* ---------- phone helpers ---------- */
+function telHref(phone){
+  if(!phone) return "";
+  var d = String(phone).replace(/[^0-9+]/g, "");
+  /* keep at most one leading "+" (a stray "+" mid-number is dropped) */
+  if(d.indexOf("+") > 0) d = d.replace(/\+/g, "");
+  if(d.indexOf("+") === 0) d = "+" + d.slice(1).replace(/\+/g, "");
+  return "tel:" + d;
+}
+
+/* Call button — rendered ONLY for a verified phone. Unverified / missing
+   phone -> empty string (no button at all). The number is shown as stored
+   (with spaces, as the business displays it); the href is the cleaned
+   tel: form. */
+function callBtn(it){
+  if(!it || !it.phone || it.phoneVerified !== true) return "";
+  var disp = String(it.phone).trim();
+  if(!disp) return "";
+  return ' <a class="btn btn-ghost btn-sm" href="' + esc(telHref(disp)) + '" onclick="event.stopPropagation()">📞 ' + esc(disp) + '</a>';
+}
+
 function servicesNear(p){
   const list = services.filter(s=>s.city===p.city.ar || s.city===p.city.en);
   return list.slice().sort((a,b)=>parseInt(a.dist||"0")-parseInt(b.dist||"0"));
@@ -941,7 +998,7 @@ function renderPlace(id){
     const items = svcs.filter(s=>s.type===type);
     if(!items.length) return "";
     return '<h3>'+icon+' '+label+'</h3>' + items.map(s=>
-      '<div class="svc-card"><b>'+esc(L(s.name))+'</b><div class="muted small">📍 '+esc(s.dist||"")+(s.rating!=null?' • '+stars(s.rating)+' '+s.rating:"")+' • '+esc(L(s.hours))+(s.address?' • '+esc(s.address):"")+'</div><div style="margin-top:6px">'+directionsBtn(s,"btn-sm")+'</div></div>'
+      '<div class="svc-card"><b>'+esc(L(s.name))+'</b><div class="muted small">📍 '+esc(s.dist||"")+(s.rating!=null?' • '+stars(s.rating)+' '+s.rating:"")+' • '+esc(L(s.hours))+(s.address?' • '+esc(s.address):"")+'</div><div style="margin-top:6px">'+directionsBtn(s,"btn-sm")+callBtn(s)+'</div></div>'
     ).join("");
   };
   const gallery = ph.length

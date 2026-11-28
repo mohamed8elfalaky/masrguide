@@ -78,6 +78,24 @@ p{margin:0 0 10px}
 .lang-pill{display:flex;align-items:center;gap:6px;background:#fff;color:var(--brown-2);border:none;border-radius:999px;padding:9px 14px;font-weight:800;font-size:14px;box-shadow:0 2px 8px rgba(59,35,20,.15)}
 .lang-pill svg{width:20px;height:20px}
 .lang-pill .chev{font-size:11px;color:var(--muted)}
+.lang-pill{white-space:nowrap;flex-shrink:0}
+.bell-btn{flex-shrink:0}
+.brand-text{min-width:0}
+.brand-text b{white-space:nowrap}
+/* narrow phones (390px and smaller iPhones): shrink the header so the
+   logo, bell and language pill all fit — nothing clipped at the edge */
+@media (max-width:420px){
+  .topbar{padding:8px 10px;gap:8px}
+  .brand{gap:8px}
+  .logo-mark{width:38px;height:38px}
+  .brand-text b{font-size:17px}
+  .brand-text small{font-size:10px}
+  .top-actions{gap:6px}
+  .bell-btn{width:38px;height:38px}
+  .bell-btn svg{width:20px;height:20px}
+  .lang-pill{padding:8px 10px;font-size:13px;gap:5px}
+  .lang-pill svg{width:18px;height:18px}
+}
 /* on home the bar floats over the hero photo (reference look) */
 body.route-home .topbar{background:linear-gradient(180deg,rgba(250,245,236,.94),rgba(250,245,236,.55) 70%,rgba(250,245,236,0));box-shadow:none}
 body.route-home .hero-photo{margin-top:-58px;padding-top:118px}
@@ -89,7 +107,7 @@ body.route-home .hero-photo{margin-top:-58px;padding-top:118px}
 .bottom-nav a svg{width:24px;height:24px}
 .bottom-nav a.active{color:var(--gold-d)}
 .bottom-nav a.active::after{content:"";position:absolute;bottom:-6px;left:22%;right:22%;height:3px;border-radius:3px;background:var(--gold)}
-#app{padding-bottom:calc(var(--nav-h) + 10px)}
+#app{padding-bottom:calc(var(--nav-h) + 150px)}
 
 /* ===== hero (v2.2: pyramids+camel photo, light cream gradient from the
    text side, dark-brown title + gold rule — like the reference) ===== */
@@ -251,6 +269,11 @@ table.tickets th{background:var(--brown-2);color:#fff}
 .form-grid{display:grid;grid-template-columns:1fr;gap:12px}
 .form-grid label{font-size:13px;font-weight:700;color:var(--muted);display:block;margin-bottom:4px}
 .pick-list{display:grid;grid-template-columns:1fr;gap:8px;max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:10px}
+/* optional manual picker on the planner: collapsed <details>, white card */
+.pick-details{background:#fff;border:1px solid #e6d9bf;border-radius:16px;padding:14px 16px;margin-top:14px}
+.pick-details summary{font-weight:700;font-size:16px;cursor:pointer;list-style:none}
+.pick-details summary::-webkit-details-marker{display:none}
+.pick-details .pick-list{margin-top:12px;border:none;padding:0;max-height:340px}
 .pick-item{display:flex;gap:10px;align-items:center;background:#fbf9f2;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 .pick-item input{width:auto}
 .day-plan{border-inline-start:4px solid var(--gold);background:#fffdf3;border-radius:10px;padding:12px 14px;margin-bottom:10px}
@@ -392,16 +415,25 @@ table.tickets th{background:var(--brown-2);color:#fff}
 /* ===== trip-planner bot ===== */
 .bot-fab{position:fixed;inset-inline-end:18px;bottom:calc(var(--nav-h) + 18px);width:56px;height:56px;border-radius:50%;border:0;background:var(--brown);color:#fff;font-size:26px;box-shadow:0 8px 24px rgba(59,35,20,.4);z-index:70;display:flex;align-items:center;justify-content:center}
 .bot-fab:hover{background:var(--brown-2)}
-/* ===== planning menu FAB 'خروجاتي' (Variant B, 2026-11-28) =====
-   Mirrors .bot-fab exactly (56px, var(--brown), white, 26px, same
-   shadow, z-index 70) on the OPPOSITE side (inset-inline-start vs the
-   bot's inset-inline-end), facing it in the SAME bottom row just above
-   the bottom nav. Home route only (body.route-home). At >=960px it
-   drops to bottom:18px like .bot-fab, and the menu sits at bottom:84px. */
-.plan-fab{position:fixed;inset-inline-start:18px;bottom:calc(var(--nav-h) + 18px);width:56px;height:56px;border-radius:50%;border:0;background:var(--brown);color:#fff;font-size:26px;box-shadow:0 8px 24px rgba(59,35,20,.4);z-index:70;display:none;align-items:center;justify-content:center;cursor:pointer}
+/* ===== planning menu pill 'خروجة أو رحلة' (gold pill, 2026-11-28) =====
+   Gold gradient pill with visible label + white compass circle, on the
+   OPPOSITE side from the bot FAB (inset-inline-start vs the bot's
+   inset-inline-end), facing it in the SAME bottom row just above the
+   bottom nav (bottom edge ~22px above the nav; top edge aligns with the
+   56px bot FAB's top). Home route only (body.route-home). The pill is
+   direction:ltr so the white compass circle stays on the physical RIGHT
+   in every language (the inner wrapper is LTR; the button itself keeps
+   the page direction so inset-inline-start still means the side
+   opposite the bot FAB); the label is the t("pmPill") text, ellipsized
+   under max-width so the pill never runs into the bot FAB. At >=960px it
+   drops to bottom:18px like .bot-fab, and the menu sits at bottom:80px. */
+.plan-fab{position:fixed;inset-inline-start:18px;bottom:calc(var(--nav-h) + 22px);height:52px;border-radius:26px;border:2px solid #fff;background:linear-gradient(135deg,#d4a017,#b8860b);color:#fff;font-size:15px;font-weight:700;box-shadow:0 6px 18px rgba(91,58,30,.4);z-index:70;display:none;align-items:center;padding:0 16px 0 8px;cursor:pointer;max-width:calc(100vw - 104px);overflow:hidden}
+.plan-fab-in{display:flex;align-items:center;gap:8px;direction:ltr;min-width:0}
+.plan-fab-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.plan-fab-ic{width:34px;height:34px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-size:19px;flex-shrink:0}
 body.route-home .plan-fab{display:flex}
-.plan-fab:hover{background:var(--brown-2)}
-.plan-menu{position:fixed;inset-inline-start:18px;bottom:calc(var(--nav-h) + 18px + 56px + 10px);width:min(300px,calc(100vw - 36px));background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 16px 48px rgba(59,35,20,.25);z-index:72;display:none;overflow:hidden}
+.plan-fab:hover{filter:brightness(.93)}
+.plan-menu{position:fixed;inset-inline-start:18px;bottom:calc(var(--nav-h) + 22px + 52px + 10px);width:min(300px,calc(100vw - 36px));background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 16px 48px rgba(59,35,20,.25);z-index:72;display:none;overflow:hidden}
 body.route-home .plan-menu.open{display:block}
 .plan-menu-title{padding:12px 14px 6px;font-weight:800;color:var(--brown-2);font-size:15px}
 .plan-menu-item{display:flex;align-items:center;gap:10px;width:100%;text-align:start;padding:12px 14px;background:transparent;border:0;border-top:1px solid var(--line);font-size:15px;font-weight:700;color:var(--ink);cursor:pointer}
@@ -432,7 +464,7 @@ body.route-home .plan-menu.open{display:block}
 .bot-typing span:nth-child(2){animation-delay:.2s}
 .bot-typing span:nth-child(3){animation-delay:.4s}
 @keyframes botblink{0%,100%{opacity:.3}50%{opacity:1}}
-@media (min-width:960px){ .bot-fab{bottom:18px} .bot-panel{bottom:84px} .plan-fab{bottom:18px} .plan-menu{bottom:84px} }
+@media (min-width:960px){ .bot-fab{bottom:18px} .bot-panel{bottom:84px} .plan-fab{bottom:18px} .plan-menu{bottom:80px} }
 @media print{.bot-fab,.bot-panel,.plan-fab,.plan-menu{display:none!important}}
 
 /* ---------- app lock screen (owner switch) ---------- */
@@ -500,4 +532,5 @@ body.route-home .plan-menu.open{display:block}
 .faq-item summary{cursor:pointer;font-weight:600}
 .faq-item p{margin:8px 0 0}
 .page-html img{max-width:100%;height:auto;border-radius:12px}
-#bottom-nav .bnav-ic{display:block;font-size:18px;line-height:1}
+#bottom-nav .bnav-ic{display:flex;align-items:center;justify-content:center;font-size:18px;line-height:1}
+#bottom-nav .bnav-ic svg{width:24px;height:24px;display:block}

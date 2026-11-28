@@ -552,6 +552,20 @@ async function loadPubPages(rSettings){ // rSettings passed in: it is a loadFrom
   if(pubNav) applyPubNav();
 }
 
+/* Bottom nav icons: ONE consistent style — inline SVG, same stroke
+   (1.8, round caps/joins, currentColor), for every item. The stored nav
+   doc carries emoji icons (👤, ✈️ …) which render as coloured emoji on
+   iOS next to line glyphs; the map below overrides them per item id, so
+   the nav looks the same whatever the admin stored. Unknown ids fall
+   back to the stored icon text. Paths match the static nav in index.html. */
+const BNAV_SVG = {
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg>',
+  explore: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>',
+  trips: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12.5 21 3.5l-6.5 17-4.5-6.5z"/><path d="M21 3.5 10 14"/></svg>',
+  favorites: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5S3.5 15.5 3.5 9.6A4.6 4.6 0 0 1 12 6.7a4.6 4.6 0 0 1 8.5 2.9c0 5.9-8.5 10.9-8.5 10.9z"/></svg>',
+  services: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>',
+  account: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>'
+};
 function applyPubNav(){
   if(!pubNav || !pubNav.menus) return;
   const menus = pubNav.menus;
@@ -580,8 +594,8 @@ function applyPubNav(){
     if(bn){
       bn.innerHTML = menus.bottomNav.filter(i=>i.visible!==false).map(it=>{
         const href = it.target || '#/home';
-        const icon = it.icon || '•';
-        return '<a href="' + esc(href) + '" data-bnav="' + esc(it.id) + '"><span class="bnav-ic">' + esc(icon) + '</span><span>' + esc(label(it)) + '</span></a>';
+        const iconHTML = BNAV_SVG[it.id] || esc(it.icon || '•');
+        return '<a href="' + esc(href) + '" data-bnav="' + esc(it.id) + '"><span class="bnav-ic">' + iconHTML + '</span><span>' + esc(label(it)) + '</span></a>';
       }).join('');
     }
   }
@@ -2853,10 +2867,11 @@ function renderPlanner(){
   const typeOpts = Object.keys(BUILDER_TYPES).map(id=>'<option value="'+id+'">'+esc(t(BUILDER_TYPES[id].label))+'</option>').join("");
   const compOpts = Object.keys(BUILDER_COMPANIONS).map(id=>'<option value="'+id+'">'+esc(t(BUILDER_COMPANIONS[id].label))+'</option>').join("");
   let html = '<div class="wrap"><section class="section"><h2>🧳 '+t("plannerTitle")+'</h2><p class="muted">'+t("plannerSub")+'</p>'
-    /* Automatic builder: one form, one big Create button. Days / travellers /
-       visitor type are shared with the manual planner below (same ids). */
+    /* Automatic builder: ONE form, ONE big Create button. Days / travellers /
+       visitor type are read by the builder; the optional picker below feeds
+       it the user's own places (they become the trip's first stops). */
     + '<div class="panel"><h3 style="margin-top:0">✨ '+esc(t("bdTitle"))+'</h3><p class="muted">'+esc(t("bdSub"))+'</p><div class="form-grid">'
-    + '<div><label>'+t("bdType")+'</label><select id="bd-type">'+typeOpts+'</select></div>'
+    + '<div><label>'+t("bdType")+'</label><select id="bd-type" onchange="MG.builderTypeChanged()">'+typeOpts+'</select></div>'
     + '<div><label>'+t("bdCompanions")+'</label><select id="bd-comp" onchange="MG.builderCompanionsChanged()">'+compOpts+'</select></div>'
     + '<div><label>'+t("travelers")+'</label><input id="pl-trav" type="number" min="1" max="20" value="2" oninput="window._bdTravTouched=true"></div>'
     + '<div><label>'+t("days")+'</label><input id="pl-days" type="number" min="1" max="14" value="3"></div>'
@@ -2866,26 +2881,22 @@ function renderPlanner(){
     + '<div><label>'+t("bdStartDate")+'</label><input id="bd-start" type="date" value="'+todayLocal()+'"></div>'
     + '</div><div style="margin-top:14px"><button class="btn btn-teal btn-block" onclick="MG.buildAutoTrip()">✨ '+t("bdCreate")+'</button></div>'
     + '</div><div id="plan-out"></div>'
-    /* Manual planner (kept: the trip bot feeds it via tripSel + buildPlan). */
-    + '<div class="panel"><div class="form-grid">'
-    + '<div><label>'+t("tripType")+'</label><select id="pl-type">'+tripTypes.map(x=>'<option value="'+x.id+'">'+esc(L(x.name))+'</option>').join("")+'</select></div>'
-    + '</div><div style="margin-top:14px"><label style="font-weight:700">'+t("choosePlaces")+' (<span id="pick-count">'+tripSel.size+' ✓</span>)</label>'
-    + '<div class="pick-list" id="pick-list">'
-    + categories.map(c=>{
-        const items = places.filter(p=>p.cat===c.id);
-        return '<div><b>'+c.icon+' '+esc(L(c.name))+'</b>'+items.map(p=>
-          '<label class="pick-item"><input type="checkbox" data-pid="'+p.id+'" '+(tripSel.has(p.id)?"checked":"")+'><span>'+esc(placeText(p,"name"))+' — '+esc(L(p.city))+'</span></label>'
-        ).join("")+'</div>';
-      }).join("")
-    + '</div></div>'
-    + '<div style="margin-top:14px"><button class="btn btn-teal btn-block" onclick="MG.buildPlan()">✨ '+t("genPlan")+'</button></div>'
-    + '</div>'
+    /* Optional manual picker (collapsed): the checked places feed the
+       automatic builder above — they become the trip's first stops.
+       No second type dropdown, no second create button: ONE builder. */
+    + '<details class="pick-details"><summary>'+esc(t("bdPickOptional"))+'</summary>'
+    + '<div style="margin-top:12px"><label style="font-weight:700">'+t("choosePlaces")+' (<span id="pick-count">'+tripSel.size+' ✓</span>)</label>'
+    + '<div class="pick-list" id="pick-list"></div></div>'
+    + '</details>'
     + '<div class="panel"><h2>💾 '+t("savedPlans")+'</h2><div id="saved-plans">'
     + (plans.length? plans.map((pl,i)=>'<div class="plan-card"><div><b>'+esc(pl.title)+'</b><div class="muted small">'+esc(pl.typeName)+' • '+pl.days+' '+t("days")+' • '+fmt(pl.total)+' '+t("egp")+'</div></div><button class="btn btn-sm btn-danger" onclick="MG.delPlan('+i+')">'+t("del")+'</button></div>').join("") : '<p class="muted">'+t("noPlans")+'</p>')
     + '</div></div></section></div>';
   $("#view").innerHTML = html;
+  renderPickList();
   /* v1.2 fix: checkbox state bound by event delegation on the list itself,
-     never inline onchange — a tick always reaches the state. */
+     never inline onchange — a tick always reaches the state. The listener
+     sits on #pick-list itself, so re-rendering its contents (on a type
+     change) keeps it working. */
   var plEl = $("#pick-list");
   if(plEl) plEl.addEventListener("change", function(e){
     var cb = e.target && e.target.closest ? e.target.closest("input[type=checkbox][data-pid]") : null;
@@ -2897,49 +2908,23 @@ function renderPlanner(){
     if(pc) pc.textContent = tripSel.size + " ✓";
   });
 }
-function buildPlan(){
-  const type = $("#pl-type").value;
-  const days = Math.max(1, Math.min(14, +$("#pl-days").value||3));
-  const trav = Math.max(1, +$("#pl-trav").value||1);
-  const vis = $("#pl-vis").value;
-  const sel = places.filter(p=>tripSel.has(p.id));
-  if(!sel.length){ toast(t("choosePlaces")); return; }
-  /* one governorate per day; a group with more than 3 places spans
-     consecutive days; leftover days are free days. If day-chunks exceed
-     days, extras merge into the last day and its title lists every
-     governorate it contains. Groups keep itinerary insertion order. */
-  const groups = {};
-  sel.forEach(p=>{ const g=L(p.gov); (groups[g]=groups[g]||[]).push(p); });
-  const groupList = Object.values(groups).map(g=>g.sort((a,b)=>(avgRating(b)||0)-(avgRating(a)||0)));
-  const perDay = 3;
-  const dayLists = [];
-  groupList.forEach(g=>{ for(let i=0;i<g.length;i+=perDay) dayLists.push(g.slice(i,i+perDay)); });
-  while(dayLists.length<days) dayLists.push([]);
-  while(dayLists.length>days){ const ex=dayLists.pop(); dayLists[dayLists.length-1].push(...ex); }
-  const priceOf = p => vis==="foreign" ? (p.priceForeign||0) : (p.priceEg||0);
-  const total = sel.reduce((s,p)=>s+priceOf(p),0)*trav;
-  const typeObj = tripTypes.find(x=>x.id===type);
-  const typeName = typeObj ? L(typeObj.name) : type;
-  const cats = [...new Set(sel.map(p=>p.cat))];
-  const pack = packingFor(type, cats);
-  const title = typeName+" — "+sel.length+" "+t("places");
-  const out = '<div class="panel"><h2>✅ '+t("planReady")+' — '+esc(title)+'</h2>'
-    + '<p><b>'+t("totalTickets")+': '+fmt(total)+' '+t("egp")+'</b> <span class="muted">('+trav+' × '+t("perPerson")+')</span></p>'
-    + dayLists.map((list,i)=> '<div class="day-plan"><h4>📅 '+t("day")+' '+(i+1)+(list.length?' — '+esc([...new Set(list.map(p=>L(p.gov)))].join(" + ")):"")+'</h4>'
-        + (list.length? list.map(p=>'<div>• <a href="#/place/'+p.id+'">'+esc(placeText(p,"name"))+'</a> — '+esc(L(p.city))+' • '+esc(L(p.duration))+' • '+(priceOf(p)?fmt(priceOf(p))+" "+t("egp"):t("free"))+'</div>').join("") : '<div class="muted">🌴 '+t("freeDay")+'</div>') + '</div>').join("")
-    + '<h3>🎒 '+t("packing")+' <span class="muted small">('+esc(typeName)+' + '+cats.map(c=>{ const co=catOf(c); return co?esc(L(co.name)):c; }).join("، ")+')</span></h3>'
-    + '<ul class="pack-list">'+pack.map(x=>'<li>☑ '+esc(x)+'</li>').join("")+'</ul>'
-    + '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn btn-teal" onclick="MG.savePlan(\''+esc(title.replace(/'/g,""))+'\','+total+','+days+')">'+t("savePlan")+'</button>'
-    + '<button class="btn btn-ghost" onclick="window.print()">🖨 '+t("printPlan")+'</button></div></div>';
-  $("#plan-out").innerHTML = out;
-  var _po = $("#plan-out"); if(_po && _po.scrollIntoView) _po.scrollIntoView({behavior:"smooth"});
-  /* Keep the full day-by-day plan so Save can store it as a trip
-     (mg_trips: title, dates, days with ordered place ids + times). */
-  window._lastPlan = {title, typeName, total, days,
-    dayLists: dayLists.map(list=>list.map(p=>p.id)),
-    city: sel[0] ? sel[0].city : null,
-    coverPlaceId: sel[0] ? sel[0].id : null};
+/* Optional picker content: places from the categories of the trip type
+   chosen in the builder above — it never asks for a type again.
+   Re-rendered whenever the builder type changes; checkboxes always
+   reflect tripSel (the single source of truth for picked places). */
+function renderPickList(){
+  const list = $("#pick-list");
+  if(!list) return;
+  const bt = (($("#bd-type") || {}).value) || "outing";
+  const cats = (BUILDER_TYPES[bt] || BUILDER_TYPES.outing).cats;
+  list.innerHTML = categories.filter(c=>cats.indexOf(c.id) >= 0).map(c=>{
+    const items = places.filter(p=>p.cat===c.id);
+    return '<div><b>'+c.icon+' '+esc(L(c.name))+'</b>'+items.map(p=>
+      '<label class="pick-item"><input type="checkbox" data-pid="'+p.id+'" '+(tripSel.has(p.id)?"checked":"")+'><span>'+esc(placeText(p,"name"))+' — '+esc(L(p.city))+'</span></label>'
+    ).join("")+'</div>';
+  }).join("");
 }
+function builderTypeChanged(){ renderPickList(); }
 function savePlan(title, total, days){
   const pl = window._lastPlan || {title, typeName:title, total, days};
   plans.push(pl); LS.set("plans", plans);
@@ -3024,10 +3009,27 @@ function builderViableGovs(cats){
     .filter(x=>x.pool >= 3)
     .sort((a, b)=>b.pool - a.pool || (a.gov.ar < b.gov.ar ? -1 : 1));
 }
+/* Governorate (ar) holding the most seed places, among viable governorates.
+   Seeds must exist, have coordinates, and match the trip type's categories. */
+function builderSeedGov(seedIds, cats, viable){
+  if(!seedIds || !seedIds.length) return null;
+  const counts = {};
+  seedIds.forEach(id=>{
+    const p = getPlace(id);
+    if(!p || p.lat == null || p.lng == null || cats.indexOf(p.cat) < 0) return;
+    const g = p.gov.ar;
+    if(viable.some(v=>v.gov.ar === g)) counts[g] = (counts[g] || 0) + 1;
+  });
+  let best = null, bestN = 0;
+  Object.keys(counts).forEach(g=>{ if(counts[g] > bestN){ bestN = counts[g]; best = g; } });
+  return best;
+}
 /* Pure builder. opts: {type, companions, people, budgetCap (EGP group ticket
    total, or null), gov (gov.ar, 'auto', or ''), days, visitor ('eg'|'foreign'),
-   startDate (ISO), variant}. Returns {ok:true,...} or {ok:false, reason,
-   suggestions:[{ar,en}]}. Never invents a price, a place, or coordinates. */
+   startDate (ISO), variant, seedIds (place ids the user picked in the
+   optional picker — they become the trip's first stops)}. Returns
+   {ok:true,...} or {ok:false, reason, suggestions:[{ar,en}]}. Never invents
+   a price, a place, or coordinates. */
 function buildTrip(o){
   o = o || {};
   const type = BUILDER_TYPES[o.type] ? o.type : "outing";
@@ -3047,7 +3049,10 @@ function buildTrip(o){
       return { ok: false, reason: "noTypeInGov", type, gov: govAr, suggestions: viable.slice(0, 5).map(x=>x.gov) };
   } else {
     if(!viable.length) return { ok: false, reason: "noPlaces", type, suggestions: [] };
-    govAr = viable[variant % viable.length].gov.ar;
+    /* Manual picks seed the trip: when the app chooses the destination,
+       prefer the governorate holding the most picked places (of this
+       type, with coordinates) — the builder USES the picks. */
+    govAr = builderSeedGov(o.seedIds, cats, viable) || viable[variant % viable.length].gov.ar;
   }
   const gov = todayGovList().find(g=>g.ar === govAr) || { ar: govAr, en: govAr };
   const pool = builderPool(govAr, cats);
@@ -3081,6 +3086,23 @@ function buildTrip(o){
   const notes = [];
   if(days > 1 && !hotels.length){ effDays = 1; notes.push("bdDayTripOnly"); }
   if(!rests.length) notes.push("bdNoRestaurant");
+  /* Manual picks become the trip's first stops (in pick order), as long as
+     they sit in the chosen governorate, match the type, and have
+     coordinates. Picks outside the governorate/type are skipped honestly.
+     Seeds bypass the budget filter (the user chose them explicitly) but
+     they ARE counted in the totals, so budgetOk stays truthful. */
+  const seedIds = [...new Set(o.seedIds || [])];
+  const seedPlaces = [];
+  let skippedSeeds = 0;
+  seedIds.forEach(id=>{
+    const p = getPlace(id);
+    if(p && p.lat != null && p.lng != null && (p.gov.ar === govAr || p.gov.en === govAr)
+      && cats.indexOf(p.cat) >= 0 && seedPlaces.length < effDays * BUILDER_PER_DAY
+      && !seedPlaces.some(x=>x.id === p.id)) seedPlaces.push(p);
+    else skippedSeeds++;
+  });
+  if(seedPlaces.length) notes.push("bdSeedsUsed");
+  if(skippedSeeds) notes.push("bdSeedsSkipped");
   /* Deterministic variant: seeded shuffle, then a greedy nearest-neighbour
      chain from the shuffled start, so each day's stops cluster together (a
      naive top-rated pick spans 20-50 km in Cairo). Rating is null on 65% of
@@ -3089,11 +3111,16 @@ function buildTrip(o){
   const rng = builderRng(builderHash(type + "|" + govAr + "|" + variant));
   const shuffled = affordable.slice();
   for(let i = shuffled.length - 1; i > 0; i--){ const j = Math.floor(rng() * (i + 1)); const tmp = shuffled[i]; shuffled[i] = shuffled[j]; shuffled[j] = tmp; }
-  let startIdx = 0;
-  for(let i = 0; i < shuffled.length; i++){ if(shuffled[i].rating != null){ startIdx = i; break; } }
-  const chain = [shuffled[startIdx]];
-  const used = new Set([shuffled[startIdx].id]);
-  while(chain.length < Math.min(effDays * BUILDER_PER_DAY, shuffled.length)){
+  /* Seeds first (pick order), then the greedy nearest-neighbour chain
+     fills the remaining slots from the affordable pool. */
+  const chain = seedPlaces.slice();
+  const used = new Set(chain.map(p=>p.id));
+  if(!chain.length){
+    let startIdx = 0;
+    for(let i = 0; i < shuffled.length; i++){ if(shuffled[i].rating != null){ startIdx = i; break; } }
+    if(shuffled.length){ chain.push(shuffled[startIdx]); used.add(shuffled[startIdx].id); }
+  }
+  while(chain.length < effDays * BUILDER_PER_DAY){
     const last = chain[chain.length - 1];
     let best = null, bestD = Infinity;
     shuffled.forEach(p=>{
@@ -3211,7 +3238,8 @@ function buildAutoTrip(regen){
   let res = null, tries = 0;
   do {
     res = buildTrip({ type, companions, people, days, visitor,
-      budgetCap: budgetRaw === "" ? null : +budgetRaw, gov, startDate, variant });
+      budgetCap: budgetRaw === "" ? null : +budgetRaw, gov, startDate, variant,
+      seedIds: [...tripSel] });
     tries++;
     if(!regen || !res.ok || !prev || !prev.ok) break;
     const same = res.gov.ar === prev.gov.ar
@@ -3268,7 +3296,9 @@ function builderResultHTML(res){
     : '<b>' + esc(t("totalTickets")) + ': ' + fmt(res.groupKnown) + ' ' + esc(t("egp")) + '</b>';
   const perPerson = '<span class="muted">' + esc(t("perPerson")) + ': ' + fmt(res.perPersonKnown) + ' ' + esc(t("egp")) + ' × ' + res.people + ' • ' + esc(visitor) + '</span>';
   const budgetLine = res.budgetCap != null
-    ? '<div class="muted small">✅ ' + esc(t("bdWithinBudget")) + ' (' + fmt(res.budgetCap) + ' ' + esc(t("egp")) + ')</div>'
+    ? (res.budgetOk
+      ? '<div class="muted small">✅ ' + esc(t("bdWithinBudget")) + ' (' + fmt(res.budgetCap) + ' ' + esc(t("egp")) + ')</div>'
+      : '<div class="muted small">⚠️ ' + esc(t("bdOverBudget")) + ' (' + fmt(res.budgetCap) + ' ' + esc(t("egp")) + ')</div>')
     : '';
   const notes = res.notes.map(n=>'<div class="bd-note">ℹ️ ' + esc(t(n)) + '</div>').join("");
   const daysHTML = res.dayLists.map((list, di)=>{
@@ -4121,14 +4151,16 @@ function botToggle(){
 
 /* ---------- planning menu (home declutter, 2026-11-28) ----------
    The home banners for the four go-out flows (today / friends / builder /
-   my trips) were removed from the home screen; ONE small circular button
-   (opposite side from the bot FAB) opens this small menu instead. The
-   button shows on the home route only (body.route-home, set in route()).
+   my trips) were removed from the home screen; ONE gold pill button
+   (opposite side from the bot FAB, same bottom row) opens this small
+   menu instead. The pill shows the visible label t("pmPill")
+   ("خروجة أو رحلة") + a white circle with the compass; its accessible
+   name stays t("pmFab") ("خروجاتي"). The button shows on the home
+   route only (body.route-home, set in route()).
    Menu items use the flows' own i18n titles for today (tdTitle) and trips
    (trips); friends and planner use the Variant B menu labels pmFriends
-   ("أخرج مع صحابي") and pmPlanner ("باني الرحلات"). Only pmFab/pmTitle/
-   pmFriends/pmPlanner are new keys. Items are shown only for enabled
-   features. */
+   ("أخرج مع صحابي") and pmPlanner ("باني الرحلات"). Items are shown
+   only for enabled features. */
 function planMenuItems(){
   var all = [
     {icon:"🎯", label:t("tdTitle"), route:"#/today", feat:"today"},
@@ -4145,6 +4177,8 @@ function planFabSync(){
   var items = planMenuItems();
   fab.title = t("pmFab");
   fab.setAttribute("aria-label", t("pmFab"));
+  var lbl = fab.querySelector(".plan-fab-label");
+  if(lbl) lbl.textContent = t("pmPill");
   fab.style.display = items.length ? "" : "none";
   menu.innerHTML = '<div class="plan-menu-title">'+esc(t("pmTitle"))+'</div>'
     + items.map(function(it){
@@ -4155,7 +4189,7 @@ function mountPlanFab(){
   if(document.getElementById("plan-fab")) return;
   var fab = document.createElement("button");
   fab.id = "plan-fab"; fab.className = "plan-fab"; fab.type = "button";
-  fab.innerHTML = "🧭";
+  fab.innerHTML = '<span class="plan-fab-in"><span class="plan-fab-label"></span><span class="plan-fab-ic">🧭</span></span>';
   fab.addEventListener("click", function(e){ e.stopPropagation(); planMenuToggle(); });
   var menu = document.createElement("div");
   menu.id = "plan-menu"; menu.className = "plan-menu"; menu.setAttribute("role", "menu");
@@ -4327,7 +4361,7 @@ function botAddToPlanner(){
   LS.set("tripSel", [...tripSel]);
   toast(t("botAdded"));
   location.hash = "#/planner";
-  setTimeout(function(){ try{ buildPlan(); }catch(e){} }, 150);
+  setTimeout(function(){ try{ buildAutoTrip(); }catch(e){} }, 150);
 }
 function botSetLang(code){
   if(!LANGS.some(function(x){ return x.code===code; })) code = "en";
@@ -4730,8 +4764,8 @@ window.MG_lockRetry = lockRetry; /* [FIX lock-gate] splash retry button */
 window.MG_t = k => t(k);
 return {
   boot, setLang, showLangScreen, showNotifications, toggleFav, toggleTripSel: toggleTrip,
-  openCat, searchHome, searchHomeKey, normAr, getSuggestions, setRate, submitRating, bookTicket, submitBookingRequest, setBookingTarget, buildPlan, savePlan, delPlan,
-  buildAutoTrip, saveBuilderTrip, builderPickGov, builderCompanionsChanged,
+  openCat, searchHome, searchHomeKey, normAr, getSuggestions, setRate, submitRating, bookTicket, submitBookingRequest, setBookingTarget, savePlan, delPlan,
+  buildAutoTrip, saveBuilderTrip, builderPickGov, builderCompanionsChanged, builderTypeChanged,
   todayGo, todaySet, todayGov, todayShow, todayBack, todayRestart, todayGenerate,
   friendsGo, friendsSet, friendsGov, friendsToggleInterest, friendsShow, friendsBack, friendsRestart, friendsGenerate, friendsShare, friendsShareURL, friendsShareText, friendsFromQuery,
   delTrip, saveTodayOuting, saveFriendsOuting, renameTrip, tripRemoveStop, tripMoveStop, tripAddStop, tripSetStart, tripAddDay, tripRemoveDay,
@@ -4748,6 +4782,7 @@ return {
   _builderSave: saveBuilderTrip, _builderSavedId: builderSavedId,
   _builderMapStops: builderMapStops, _initBuilderMap: (stops)=>initTripMap(stops, "builder-map-shell"),
   _builderTypes: ()=>BUILDER_TYPES, _builderCompanions: ()=>BUILDER_COMPANIONS, _getService: getService,
+  _bnavSvg: ()=>BNAV_SVG, _applyPubNav: applyPubNav, _renderPickList: renderPickList,
   _state: ()=>({ places, services, categories, ads, settings, lang, fdb: !!fdb }),
   _gateState: ()=>gateState, _gatePending: ()=>gatePending, _gateInfo: ()=>gateInfo,
   _gateDeviceId: gateDeviceId, _gateParseUA: gateParseUA, _gateSha256: gateSha256,

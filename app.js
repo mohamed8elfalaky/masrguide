@@ -1011,6 +1011,7 @@ function route(){
   if(parts[0]==="credits") return renderCredits();
   if(parts[0]==="checkout") return renderCheckout(parts[1]);
   if(parts[0]==="services") return renderServices();
+  if(parts[0]==="today") return renderToday();
   return renderHome();
 }
 window.addEventListener("hashchange", route);
@@ -1152,7 +1153,7 @@ function renderHome(){
   /* hero is full-bleed; the rest lives in the wrap */
   html += '<section class="section"><div class="plan-banner"><div class="pb-text"><h2>🏥 '+t("services")+'</h2><p>'+t("svcIntro")+'</p><button class="btn" type="button" onclick="location.hash=\'#/services\'">'+t("viewAll")+arrowEnd()+'</button></div></div></section>';
   const heroHtml = (secs.indexOf("hero")>=0) ? P.hero : "";
-  const rest = html.replace(P.hero, "");
+  const rest = todayBannerHTML() + html.replace(P.hero, "");
   $("#view").innerHTML = heroHtml + '<div class="wrap">' + rest + '</div>';
   applySettings();
   observeAds();
@@ -1660,6 +1661,222 @@ function renderCredits(){
   html += '</section></div>';
   $("#view").innerHTML = html;
   try{ window.scrollTo(0,0); }catch(e){}
+}
+
+
+/* ---------- "عايز أخرج النهارده" — today outing (2026-11-28) ----------
+   Rule-based over the site's own data. ZERO cost: no paid API, no keys,
+   no external calls. 3 questions: people -> per-person ticket budget ->
+   governorate + time available. Cost uses the REAL ticket price from the
+   data only (priceEg, else priceForeign); unknown price -> "غير مؤكد",
+   never invented. Directions: directionsBtn() returns "" when lat/lng
+   is null (audit rule). Nearby: servicesNear() — verified coords only,
+   <=10 km, real computed distances. Duration parsing takes the LONGEST
+   value in a range ("2 – 3 ساعات" -> 3h, "ساعة إلى ساعتين" -> 2h,
+   "نصف يوم" -> 4h, "ساعة ونصف" -> 1.5h) so a suggestion never
+   overruns the time the user picked. */
+var todayAns = {step:0, people:"2", peopleN:2, peopleRange:false, budgetCap:Infinity, gov:"", timeH:12};
+function todayPriceOf(p){ return p.priceEg!=null ? p.priceEg : (p.priceForeign!=null ? p.priceForeign : null); }
+function todayParseHours(str){
+  var s = String(str||"").replace(/[٠-٩]/g, function(d){ return "٠١٢٣٤٥٦٧٨٩".indexOf(d); });
+  var unitH = {"ساعة":1,"ساعات":1,"دقيقة":1/60,"دقائق":1/60,"يوم":8,"أيام":8,"أسبوع":56,"أسابيع":56};
+  var best = null;
+  function cand(h){ if(h!=null && (best==null || h>best)) best = h; }
+  var re = /(\d+(?:[.,]\d+)?)\s*(?:–|-|—|إلى)?\s*(ساعة|ساعات|دقيقة|دقائق|يوم|أيام|أسبوع|أسابيع)/g, m;
+  while((m = re.exec(s)) !== null) cand(parseFloat(m[1].replace(",",".")) * unitH[m[2]]);
+  if(/ساعة ونصف/.test(s)) cand(1.5);
+  if(/ساعتين|ساعتان/.test(s)) cand(2);
+  if(/يومين|يومان/.test(s)) cand(16);
+  if(/ليلتان|ليلتين/.test(s)) cand(16);
+  else if(/ليلة/.test(s)) cand(8);
+  if(/أسبوعين/.test(s)) cand(112);
+  if(/مساء/.test(s)) cand(4);
+  if(/نصف يوم/.test(s)) cand(4);
+  else if(/يوم|أيام/.test(s)) cand(8);
+  if(/نصف ساعة/.test(s)) cand(0.5);
+  else if(/ساعة|ساعات/.test(s)) cand(1);
+  if(/دقيقة|دقائق/.test(s)) cand(1/60);
+  if(/أسبوع|أسابيع/.test(s)) cand(56);
+  return best;
+}
+function todayScore(p, a){
+  var s = 0, price = todayPriceOf(p), durH = todayParseHours(L(p.duration));
+  if(a.gov && (p.gov.ar===a.gov || L(p.gov)===a.gov)) s += 20;
+  var r = avgRating(p); if(r!=null) s += r;
+  if(p.featured) s += 1;
+  if(price!=null){ s += 2; if(price<=a.budgetCap) s += 3; }
+  if(durH!=null && durH<=a.timeH) s += 1;
+  return s;
+}
+function todayWhy(p, a){
+  var parts = [], price = todayPriceOf(p), durH = todayParseHours(L(p.duration));
+  var r = avgRating(p);
+  if(a.gov && (p.gov.ar===a.gov || L(p.gov)===a.gov)) parts.push(t("tdWhyGov").replace("{gov}", esc(L(p.gov))));
+  if(r!=null && r>=4) parts.push(t("tdWhyRating").replace("{r}", String(r)));
+  if(price!=null){
+    if(price===0) parts.push(t("tdWhyFree"));
+    else if(price<=a.budgetCap) parts.push(t("tdWhyPrice").replace("{p}", fmt(price)));
+  }
+  if(durH!=null && durH<=a.timeH && L(p.duration)) parts.push(t("tdWhyDuration").replace("{d}", esc(L(p.duration))));
+  if(p.featured) parts.push(t("tdWhyFeatured"));
+  if(!parts.length) parts.push(t("tdWhyTop"));
+  return parts.slice(0,3).join(" • ");
+}
+function todayViewFor(p, a){
+  var near = servicesNear(p).slice(0,3);
+  return {place:p, price:todayPriceOf(p), duration:L(p.duration)||"", why:todayWhy(p,a),
+    nearby: near.map(function(s){ return {id:s.id, name:L(s.name), type:s.type, dist:s._distKm}; }),
+    hasCoords: (p.lat!=null && p.lng!=null)};
+}
+function todayGenerate(ans){
+  var a = {people: ans.people||"2", peopleN: ans.peopleN||2, peopleRange: !!ans.peopleRange,
+    budgetCap: (ans.budgetCap==null ? Infinity : ans.budgetCap), gov: ans.gov||"",
+    timeH: (ans.timeH==null ? 12 : ans.timeH)};
+  function passes(p){
+    var price = todayPriceOf(p);
+    if(price!=null && price > a.budgetCap) return false;
+    var durH = todayParseHours(L(p.duration));
+    if(durH!=null && durH > a.timeH) return false;
+    return true;
+  }
+  var cand = places.filter(passes), relaxedGov = false;
+  if(a.gov){
+    var inGov = cand.filter(function(p){ return p.gov.ar===a.gov || L(p.gov)===a.gov; });
+    if(inGov.length >= 4) cand = inGov; else relaxedGov = true;
+  }
+  var scored = cand.map(function(p){ return {p:p, s:todayScore(p,a)}; });
+  scored.sort(function(x,y){ return y.s-x.s || (avgRating(y.p)||0)-(avgRating(x.p)||0) || (x.p.id<y.p.id?-1:1); });
+  if(!scored.length) return {picks:[], alt:null, relaxedGov:relaxedGov, ans:a};
+  var picks = scored.slice(0,3).map(function(x){ return todayViewFor(x.p, a); });
+  var alt = null, i;
+  for(i=3;i<scored.length;i++){
+    if(scored[i].p.cat !== scored[0].p.cat){ alt = todayViewFor(scored[i].p, a); break; }
+  }
+  if(!alt && scored.length>3) alt = todayViewFor(scored[3].p, a);
+  return {picks:picks, alt:alt, relaxedGov:relaxedGov, ans:a};
+}
+function todayGovList(){
+  var seen = {}, out = [];
+  places.forEach(function(p){
+    if(!p.gov) return;
+    var key = p.gov.ar || p.gov.en; if(!key || seen[key]) return;
+    seen[key]=1; out.push({ar:p.gov.ar||"", en:p.gov.en||""});
+  });
+  return out.sort(function(x,y){ return (x.ar||"").localeCompare(y.ar||""); });
+}
+function todayCostHTML(v, a){
+  if(v.price==null) return '<b>'+esc(t("tdCost"))+':</b> '+esc(t("tdCostUnknown"));
+  if(v.price===0) return '<b>'+esc(t("tdCost"))+':</b> '+esc(t("free"));
+  var pp = fmt(v.price)+" "+t("egp")+" "+t("perPerson");
+  var tot = (a.peopleRange ? "≈ " : "") + fmt(v.price * a.peopleN) + " " + t("egp");
+  return '<b>'+esc(t("tdCost"))+':</b> '+esc(pp)+' • '+esc(t("tdTotal"))+': '+esc(tot);
+}
+function todayNearbyHTML(v){
+  if(!v.nearby.length) return '<p class="muted small">'+esc(t("tdNearbyEmpty"))+'</p>';
+  return v.nearby.map(function(s){
+    var sv = services.find(function(x){ return x.id===s.id; });
+    return '<div class="svc-card"><b>'+esc(s.name)+'</b><div class="muted small">'+esc(svcTypeLabel(s.type))+' • 📍 '+esc(fmtDistKm(s.dist))+'</div>'
+      + '<div style="margin-top:6px">'+(sv ? directionsBtn(sv,"btn-sm")+callBtn(sv) : "")+'</div></div>';
+  }).join("");
+}
+function todayCardHTML(v, a, label){
+  var p = v.place;
+  return '<article class="td-card">'
+    + coverHTML(p,"place-cover")
+    + '<div class="td-body"><span class="td-rank">'+esc(label)+'</span>'
+    + '<h3><a href="#/place/'+p.id+'">'+esc(placeText(p,"name"))+'</a></h3>'
+    + '<div class="place-meta"><span>📍 '+esc(L(p.city))+' • '+esc(L(p.gov))+'</span>'
+    + (avgRating(p)!=null ? '<span class="stars">'+stars(avgRating(p))+' '+avgRating(p)+'</span>' : "")
+    + '</div>'
+    + '<div class="td-why">💡 <b>'+esc(t("tdWhy"))+'</b> '+v.why+'</div>'
+    + '<div class="td-lines"><div>'+todayCostHTML(v,a)+'</div>'
+    + '<div><b>'+esc(t("duration"))+':</b> '+(v.duration ? esc(v.duration) : esc(t("tdDurationUnknown")))+'</div></div>'
+    + '<div class="place-actions">'+directionsBtn(p)+'<a class="btn btn-teal" href="#/place/'+p.id+'">'+esc(t("details"))+'</a></div>'
+    + '<h4>📍 '+esc(t("tdNearby"))+'</h4>'+todayNearbyHTML(v)
+    + '</div></article>';
+}
+function todayBannerHTML(){
+  return '<section class="section"><div class="plan-banner"><div class="pb-text"><h2>🎯 '+esc(t("tdTitle"))+'</h2><p>'+esc(t("tdSub"))+'</p>'
+    + '<button class="btn" type="button" onclick="MG.todayGo()">'+esc(t("tdStart"))+' '+arrowEnd()+'</button></div>'
+    + '<div class="pb-art" style="font-size:56px;text-align:center">🎯</div></div></section>';
+}
+function todayStepHTML(){
+  var s = todayAns.step;
+  var stepTag = '<p class="muted small">'+esc(t("tdStep").replace("{n}", String(Math.min(s+1,3))))+'</p>';
+  var back = s>0
+    ? '<button class="btn btn-ghost" type="button" onclick="MG.todayBack()">'+esc(t("back"))+'</button>'
+    : '<a class="btn btn-ghost" href="#/home">'+esc(t("home"))+'</a>';
+  var html = '<div class="wrap"><section class="section">'+stepTag;
+  if(s===0){
+    html += '<h2>🎯 '+esc(t("tdTitle"))+'</h2><p class="muted">'+esc(t("tdSub"))+'</p><h3>'+esc(t("tdQPeople"))+'</h3><div class="td-opts">'
+      + [["1", t("tdP1")], ["2", t("tdP2")], ["35", t("tdP35")], ["6", t("tdP6")]].map(function(o){
+          return '<button type="button" class="td-opt'+(todayAns.people===o[0]?" on":"")+'" onclick="MG.todaySet(\'people\',\''+o[0]+'\')">'+esc(o[1])+'</button>';
+        }).join("") + '</div>';
+  } else if(s===1){
+    html += '<h2>'+esc(t("tdQBudget"))+'</h2><div class="td-opts">'
+      + [[0,"tdBudgetFree"],[100,"tdBudget100"],[300,"tdBudget300"],[1000,"tdBudget1000"],["any","tdBudgetAny"]].map(function(o){
+          var val = (o[0]==="any") ? "Infinity" : String(o[0]);
+          return '<button type="button" class="td-opt'+(String(todayAns.budgetCap)===val?" on":"")+'" onclick="MG.todaySet(\'budgetCap\', '+val+')">'+esc(t(o[1]))+'</button>';
+        }).join("") + '</div>';
+  } else if(s===2){
+    html += '<h2>'+esc(t("tdQCity"))+'</h2><div class="panel"><label>'+esc(t("governorate"))+'</label>'
+      + '<select id="td-gov" onchange="MG.todayGov(this.value)"><option value="">'+esc(t("tdAnywhere"))+'</option>'
+      + todayGovList().map(function(g){
+          return '<option value="'+esc(g.ar)+'"'+(todayAns.gov===g.ar?" selected":"")+'>'+esc(L(g))+'</option>';
+        }).join("")
+      + '</select><h3 style="margin-top:14px">'+esc(t("tdQTime"))+'</h3><div class="td-opts">'
+      + [[2,"tdTime2"],[5,"tdTimeHalf"],[12,"tdTimeFull"]].map(function(o){
+          return '<button type="button" class="td-opt'+(todayAns.timeH===o[0]?" on":"")+'" onclick="MG.todaySet(\'timeH\', '+o[0]+')">'+esc(t(o[1]))+'</button>';
+        }).join("") + '</div>'
+      + '<div style="margin-top:14px"><button class="btn btn-teal btn-block" type="button" onclick="MG.todayShow()">'+esc(t("tdShowResults"))+'</button></div></div>';
+  }
+  html += '<div style="margin-top:14px">'+back+'</div></section></div>';
+  return html;
+}
+function todayResultsHTML(){
+  var res = todayGenerate(todayAns);
+  var html = '<div class="wrap"><section class="section"><p><a href="#/home">← '+esc(t("home"))+'</a></p>'
+    + '<h2>🎯 '+esc(t("tdResults"))+'</h2>';
+  if(!res.picks.length){
+    html += '<p class="muted">'+esc(t("tdNoMatch"))+'</p>';
+  } else {
+    html += res.picks.map(function(v,i){ return todayCardHTML(v, res.ans, "#"+(i+1)); }).join("");
+    if(res.alt) html += '<h3 style="margin-top:18px">🔀 '+esc(t("tdAlt"))+'</h3>' + todayCardHTML(res.alt, res.ans, "↪");
+  }
+  html += '<div style="margin-top:16px"><button class="btn btn-ghost" type="button" onclick="MG.todayRestart()">↺ '+esc(t("tdRestart"))+'</button></div></section></div>';
+  return html;
+}
+function renderToday(){
+  if(todayAns.step>=3){ $("#view").innerHTML = todayResultsHTML(); }
+  else { $("#view").innerHTML = todayStepHTML(); }
+  try{ window.scrollTo(0,0); }catch(e){}
+}
+function todayGo(){
+  todayAns = {step:0, people:"2", peopleN:2, peopleRange:false, budgetCap:Infinity, gov:"", timeH:12};
+  location.hash = "#/today";
+  renderToday();
+}
+function todaySet(field, value){
+  if(field==="people"){
+    todayAns.people = value;
+    todayAns.peopleN = value==="1"?1 : value==="2"?2 : value==="35"?4 : 6;
+    todayAns.peopleRange = (value==="35" || value==="6");
+    todayAns.step = 1;
+  } else if(field==="budgetCap"){
+    todayAns.budgetCap = value;
+    todayAns.step = 2;
+  } else if(field==="timeH"){
+    todayAns.timeH = value;
+    todayAns.step = 3;
+  }
+  renderToday();
+}
+function todayGov(v){ todayAns.gov = v||""; }
+function todayShow(){ todayAns.step = 3; renderToday(); }
+function todayBack(){ if(todayAns.step>0){ todayAns.step--; renderToday(); } else { location.hash = "#/home"; } }
+function todayRestart(){
+  todayAns = {step:0, people:"2", peopleN:2, peopleRange:false, budgetCap:Infinity, gov:"", timeH:12};
+  renderToday();
 }
 
 /* ---------- planner (v1 logic + v1.2 delegation fix) ---------- */
@@ -2680,8 +2897,10 @@ window.MG_t = k => t(k);
 return {
   boot, setLang, showLangScreen, showNotifications, toggleFav, toggleTripSel: toggleTrip,
   openCat, searchHome, searchHomeKey, normAr, getSuggestions, setRate, submitRating, bookTicket, submitBookingRequest, setBookingTarget, buildPlan, savePlan, delPlan,
+  todayGo, todaySet, todayGov, todayShow, todayBack, todayRestart, todayGenerate,
   delTrip, optimizeDay, subscribePlan, submitCheckout, checkoutMethodChanged, toggleAdVideo, botToggle, botStart, botAddToPlanner,
   _bot: ()=>bot, _botConfig: botConfig, _botGenerate: botGeneratePlan, _botPacking: botPackingFor,
+  _todayGenerate: todayGenerate, _todayParseHours: todayParseHours, _todayCardHTML: todayCardHTML,
   _setAds: (a)=>{ ads = a || []; },
   _trips: ()=>listTrips(), _sampleTrip: buildSampleTrip,
   _state: ()=>({ places, services, categories, ads, settings, lang, fdb: !!fdb })

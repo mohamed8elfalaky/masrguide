@@ -2831,12 +2831,27 @@ function packingFor(type, cats){
   function L2(o){ return o[lang]||o.en||o.ar||[]; }
 }
 function renderPlanner(){
+  const govs = todayGovList();
+  const govOpts = '<option value="auto">'+esc(t("bdGovAuto"))+'</option>' + govs.map(g=>'<option value="'+esc(g.ar)+'">'+esc(L(g))+'</option>').join("");
+  const typeOpts = Object.keys(BUILDER_TYPES).map(id=>'<option value="'+id+'">'+esc(t(BUILDER_TYPES[id].label))+'</option>').join("");
+  const compOpts = Object.keys(BUILDER_COMPANIONS).map(id=>'<option value="'+id+'">'+esc(t(BUILDER_COMPANIONS[id].label))+'</option>').join("");
   let html = '<div class="wrap"><section class="section"><h2>🧳 '+t("plannerTitle")+'</h2><p class="muted">'+t("plannerSub")+'</p>'
+    /* Automatic builder: one form, one big Create button. Days / travellers /
+       visitor type are shared with the manual planner below (same ids). */
+    + '<div class="panel"><h3 style="margin-top:0">✨ '+esc(t("bdTitle"))+'</h3><p class="muted">'+esc(t("bdSub"))+'</p><div class="form-grid">'
+    + '<div><label>'+t("bdType")+'</label><select id="bd-type">'+typeOpts+'</select></div>'
+    + '<div><label>'+t("bdCompanions")+'</label><select id="bd-comp" onchange="MG.builderCompanionsChanged()">'+compOpts+'</select></div>'
+    + '<div><label>'+t("travelers")+'</label><input id="pl-trav" type="number" min="1" max="20" value="2" oninput="window._bdTravTouched=true"></div>'
+    + '<div><label>'+t("days")+'</label><input id="pl-days" type="number" min="1" max="14" value="3"></div>'
+    + '<div><label>'+t("visitorType")+'</label><select id="pl-vis"><option value="eg">'+t("eg")+'</option><option value="foreign">'+t("foreign")+'</option></select></div>'
+    + '<div><label>'+t("bdGov")+'</label><select id="bd-gov">'+govOpts+'</select></div>'
+    + '<div><label>'+t("bdBudget")+'</label><input id="bd-budget" type="number" min="0" placeholder="'+esc(t("bdBudgetPh"))+'"><div class="muted small">'+esc(t("bdBudgetHint"))+'</div></div>'
+    + '<div><label>'+t("bdStartDate")+'</label><input id="bd-start" type="date" value="'+todayLocal()+'"></div>'
+    + '</div><div style="margin-top:14px"><button class="btn btn-teal btn-block" onclick="MG.buildAutoTrip()">✨ '+t("bdCreate")+'</button></div>'
+    + '</div><div id="plan-out"></div>'
+    /* Manual planner (kept: the trip bot feeds it via tripSel + buildPlan). */
     + '<div class="panel"><div class="form-grid">'
     + '<div><label>'+t("tripType")+'</label><select id="pl-type">'+tripTypes.map(x=>'<option value="'+x.id+'">'+esc(L(x.name))+'</option>').join("")+'</select></div>'
-    + '<div><label>'+t("days")+'</label><input id="pl-days" type="number" min="1" max="14" value="3"></div>'
-    + '<div><label>'+t("travelers")+'</label><input id="pl-trav" type="number" min="1" max="20" value="2"></div>'
-    + '<div><label>'+t("visitorType")+'</label><select id="pl-vis"><option value="eg">'+t("eg")+'</option><option value="foreign">'+t("foreign")+'</option></select></div>'
     + '</div><div style="margin-top:14px"><label style="font-weight:700">'+t("choosePlaces")+' (<span id="pick-count">'+tripSel.size+' ✓</span>)</label>'
     + '<div class="pick-list" id="pick-list">'
     + categories.map(c=>{
@@ -2847,7 +2862,7 @@ function renderPlanner(){
       }).join("")
     + '</div></div>'
     + '<div style="margin-top:14px"><button class="btn btn-teal btn-block" onclick="MG.buildPlan()">✨ '+t("genPlan")+'</button></div>'
-    + '</div><div id="plan-out"></div>'
+    + '</div>'
     + '<div class="panel"><h2>💾 '+t("savedPlans")+'</h2><div id="saved-plans">'
     + (plans.length? plans.map((pl,i)=>'<div class="plan-card"><div><b>'+esc(pl.title)+'</b><div class="muted small">'+esc(pl.typeName)+' • '+pl.days+' '+t("days")+' • '+fmt(pl.total)+' '+t("egp")+'</div></div><button class="btn btn-sm btn-danger" onclick="MG.delPlan('+i+')">'+t("del")+'</button></div>').join("") : '<p class="muted">'+t("noPlans")+'</p>')
     + '</div></div></section></div>';
@@ -2923,6 +2938,371 @@ function savePlan(title, total, days){
   renderPlanner();
 }
 function delPlan(i){ plans.splice(i,1); LS.set("plans", plans); renderPlanner(); }
+
+/* ---------- automatic trip builder (rule-based, zero external calls) ----------
+   Generates a full trip from REAL data only: verified places in ONE
+   governorate, real coordinates, real ticket prices (unknown stays unknown,
+   never 0, never estimated), real distances (haversine), and real verified
+   restaurants/hotels in the same governorate. Nothing is invented.
+   Budget is a hard cap on the KNOWN group ticket total; unknown-price stops
+   never count toward it and are always labelled. Deterministic per variant
+   number, so "Create again" just advances the variant. */
+const BUILDER_TYPES = {
+  honeymoon:     { cats: ["entertainment", "sports"], label: "bdTypeHoneymoon" },
+  historical:    { cats: ["cultural"], label: "bdTypeHistorical" },
+  entertainment: { cats: ["entertainment"], label: "bdTypeEntertainment" },
+  therapeutic:   { cats: ["therapeutic"], label: "bdTypeTherapeutic" },
+  religious:     { cats: ["religious"], label: "bdTypeReligious" },
+  outing:        { cats: ["entertainment", "cultural"], label: "bdTypeOuting" },
+  family:        { cats: ["entertainment", "cultural", "sports"], label: "bdTypeFamily" },
+  adventure:     { cats: ["safari", "sports"], label: "bdTypeAdventure" }
+};
+const BUILDER_COMPANIONS = {
+  solo:    { label: "botGroupSolo", people: 1 },
+  friends: { label: "botGroupFriends", people: 4 },
+  couple:  { label: "botGroupCouple", people: 2 },
+  family:  { label: "botGroupFamily", people: 4 }
+};
+const BUILDER_PER_DAY = 3;
+/* FNV-1a hash + mulberry32: a given (type, gov, variant) always builds the
+   same trip, so tests and "Create again" are reproducible. */
+function builderHash(s){ var h = 2166136261; s = String(s || ""); for(var i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function builderRng(seed){ var a = seed >>> 0; return function(){ a |= 0; a = (a + 0x6D2B79F5) | 0; var t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+/* City (ar or en) -> governorate, built from the places bundle. A city that
+   maps to more than one governorate (only الزعفرانة) is ambiguous and is left
+   out — its services are never used for governorate-scoped picks. */
+let _builderCityGov = null;
+function builderCityGov(){
+  if(_builderCityGov) return _builderCityGov;
+  const map = {}, amb = {};
+  places.forEach(p=>{
+    if(!p.gov || !p.city) return;
+    ["ar", "en"].forEach(k=>{
+      const c = p.city[k]; if(!c) return;
+      if(map[c] && map[c] !== p.gov.ar){ amb[c] = 1; delete map[c]; }
+      else if(!amb[c]) map[c] = p.gov.ar;
+    });
+  });
+  _builderCityGov = map;
+  return map;
+}
+function builderServiceGov(s){
+  if(!s) return null;
+  if(s.gov && s.gov.ar) return s.gov.ar;
+  return builderCityGov()[s.city] || null;
+}
+function builderServicesInGov(govAr, type){
+  return services.filter(s=>s.type === type && s.lat != null && s.lng != null
+    && s.coordsVerified === "verified" && builderServiceGov(s) === govAr);
+}
+function getService(id){ return services.find(s=>s.id === id) || null; }
+function builderPool(govAr, cats){
+  return places.filter(p=>p.coordsVerified === "verified"
+    && (p.gov.ar === govAr || p.gov.en === govAr) && cats.indexOf(p.cat) >= 0);
+}
+/* Governorates that can host this type: >= 3 verified places of its
+   categories. Sorted by pool size desc, then Arabic name. */
+function builderViableGovs(cats){
+  return todayGovList().map(g=>({ gov: g, pool: builderPool(g.ar, cats).length }))
+    .filter(x=>x.pool >= 3)
+    .sort((a, b)=>b.pool - a.pool || (a.gov.ar < b.gov.ar ? -1 : 1));
+}
+/* Pure builder. opts: {type, companions, people, budgetCap (EGP group ticket
+   total, or null), gov (gov.ar, 'auto', or ''), days, visitor ('eg'|'foreign'),
+   startDate (ISO), variant}. Returns {ok:true,...} or {ok:false, reason,
+   suggestions:[{ar,en}]}. Never invents a price, a place, or coordinates. */
+function buildTrip(o){
+  o = o || {};
+  const type = BUILDER_TYPES[o.type] ? o.type : "outing";
+  const cats = BUILDER_TYPES[type].cats;
+  const companions = BUILDER_COMPANIONS[o.companions] ? o.companions : "solo";
+  const days = Math.max(1, Math.min(14, +o.days || 3));
+  const people = Math.max(1, Math.min(20, +o.people || 2));
+  const visitor = o.visitor === "foreign" ? "foreign" : "eg";
+  const budgetCap = (o.budgetCap == null || o.budgetCap === "" || isNaN(+o.budgetCap) || +o.budgetCap < 0) ? null : +o.budgetCap;
+  const variant = Math.max(0, +o.variant || 0);
+  const startDate = /^\d{4}-\d{2}-\d{2}$/.test(o.startDate || "") ? o.startDate : todayLocal();
+  const priceOf = p => visitor === "foreign" ? p.priceForeign : p.priceEg;
+  const viable = builderViableGovs(cats);
+  let govAr = (o.gov && o.gov !== "auto") ? o.gov : null;
+  if(govAr){
+    if(builderPool(govAr, cats).length < 3)
+      return { ok: false, reason: "noTypeInGov", type, gov: govAr, suggestions: viable.slice(0, 5).map(x=>x.gov) };
+  } else {
+    if(!viable.length) return { ok: false, reason: "noPlaces", type, suggestions: [] };
+    govAr = viable[variant % viable.length].gov.ar;
+  }
+  const gov = todayGovList().find(g=>g.ar === govAr) || { ar: govAr, en: govAr };
+  const pool = builderPool(govAr, cats);
+  /* Budget is a hard cap on the KNOWN group ticket total. A place is
+     affordable when its price is unknown (never excluded, always labelled)
+     or free, or when adding its known price keeps the running group total
+     within the cap. Known over-budget prices are excluded, never silently
+     exceeded. Any subset of the affordable set is within the cap. */
+  let affordable = pool;
+  if(budgetCap != null){
+    let running = 0;
+    affordable = pool.filter(p=>{
+      const pr = priceOf(p);
+      if(pr == null || pr === 0) return true;
+      if(running + pr * people > budgetCap) return false;
+      running += pr * people;
+      return true;
+    });
+    if(affordable.length < 3)
+      return { ok: false, reason: "budgetTooLow", type, gov: govAr, suggestions: viable.slice(0, 5).map(x=>x.gov) };
+  }
+  /* Services in the same governorate. A multi-day trip needs a hotel; a
+     governorate with no verified hotel becomes a 1-day trip with an honest
+     note (Qalyubia). A missing restaurant just drops the lunch stop, with a
+     note (North Sinai). Both missing -> refuse honestly. */
+  const rests = builderServicesInGov(govAr, "restaurant");
+  const hotels = builderServicesInGov(govAr, "hotel");
+  if(!rests.length && !hotels.length)
+    return { ok: false, reason: "noServices", type, gov: govAr, suggestions: viable.slice(0, 5).map(x=>x.gov) };
+  let effDays = days;
+  const notes = [];
+  if(days > 1 && !hotels.length){ effDays = 1; notes.push("bdDayTripOnly"); }
+  if(!rests.length) notes.push("bdNoRestaurant");
+  /* Deterministic variant: seeded shuffle, then a greedy nearest-neighbour
+     chain from the shuffled start, so each day's stops cluster together (a
+     naive top-rated pick spans 20-50 km in Cairo). Rating is null on 65% of
+     places, so the start only prefers a rated place — it never drops
+     unrated ones. */
+  const rng = builderRng(builderHash(type + "|" + govAr + "|" + variant));
+  const shuffled = affordable.slice();
+  for(let i = shuffled.length - 1; i > 0; i--){ const j = Math.floor(rng() * (i + 1)); const tmp = shuffled[i]; shuffled[i] = shuffled[j]; shuffled[j] = tmp; }
+  let startIdx = 0;
+  for(let i = 0; i < shuffled.length; i++){ if(shuffled[i].rating != null){ startIdx = i; break; } }
+  const chain = [shuffled[startIdx]];
+  const used = new Set([shuffled[startIdx].id]);
+  while(chain.length < Math.min(effDays * BUILDER_PER_DAY, shuffled.length)){
+    const last = chain[chain.length - 1];
+    let best = null, bestD = Infinity;
+    shuffled.forEach(p=>{
+      if(used.has(p.id)) return;
+      const d = havKm(last, p);
+      if(d < bestD){ bestD = d; best = p; }
+    });
+    if(!best) break;
+    chain.push(best); used.add(best.id);
+  }
+  const dayLists = [];
+  for(let i = 0; i < chain.length; i += BUILDER_PER_DAY) dayLists.push(chain.slice(i, i + BUILDER_PER_DAY).map(p=>p.id));
+  /* No empty days: if the pool is smaller than the requested days, the trip
+     is shorter, with an honest note — never padded with off-type places. */
+  if(chain.length < days * BUILDER_PER_DAY) notes.push("bdShortPool");
+  effDays = dayLists.length;
+  /* Per-day restaurant: nearest verified restaurant in the governorate to
+     the day's first stop (distinct ones while available). Hotel: nearest
+     verified hotel to the trip's first stop, once, as the overnight stay. */
+  const dayServices = [];
+  const usedRest = new Set();
+  dayLists.forEach(list=>{
+    const first = list.length ? getPlace(list[0]) : null;
+    let restaurantId = null;
+    if(rests.length && first){
+      let best = null, bestD = Infinity;
+      rests.forEach(r=>{ if(usedRest.has(r.id)) return; const d = havKm(first, r); if(d < bestD){ bestD = d; best = r; } });
+      if(!best) rests.forEach(r=>{ const d = havKm(first, r); if(d < bestD){ bestD = d; best = r; } });
+      if(best){ restaurantId = best.id; usedRest.add(best.id); }
+    }
+    dayServices.push({ restaurantId, hotelId: null });
+  });
+  if(hotels.length && chain.length){
+    let best = null, bestD = Infinity;
+    hotels.forEach(h=>{ const d = havKm(chain[0], h); if(d < bestD){ bestD = d; best = h; } });
+    if(best && dayServices.length) dayServices[0].hotelId = best.id;
+  }
+  let perPersonKnown = 0, unknownCount = 0;
+  chain.forEach(p=>{
+    const pr = priceOf(p);
+    if(pr == null) unknownCount++;
+    else perPersonKnown += pr;
+  });
+  return { ok: true, type, companions, people, visitor, budgetCap,
+    gov, days: effDays, requestedDays: days, dayLists, dayServices,
+    perPersonKnown, groupKnown: perPersonKnown * people, unknownCount,
+    budgetOk: budgetCap == null || perPersonKnown * people <= budgetCap,
+    variant, notes, startDate };
+}
+function tripFromBuilder(res){
+  const start = new Date(res.startDate + "T00:00:00Z");
+  const days = res.dayLists.map((list, i)=>{
+    const dt = new Date(start); dt.setDate(dt.getDate() + i);
+    return { date: dt.toISOString().slice(0, 10), title: L(res.gov),
+      stops: list.map((pid, j)=>({ placeId: pid, time: DAY_SLOTS[j] || "09:00" })) };
+  });
+  const end = new Date(start); end.setDate(end.getDate() + days.length - 1);
+  const first = res.dayLists[0] && res.dayLists[0][0] ? getPlace(res.dayLists[0][0]) : null;
+  return {
+    id: "trip-" + Date.now().toString(36),
+    title: t(BUILDER_TYPES[res.type].label) + " — " + L(res.gov) + " • " + res.days + " " + t("days"),
+    city: first ? first.city : res.gov,
+    coverPlaceId: first ? first.id : "",
+    startDate: res.startDate, endDate: end.toISOString().slice(0, 10),
+    days, dayServices: res.dayServices,
+    createdAt: Date.now(), sample: false, source: "builder", v: 1
+  };
+}
+function builderSavedId(res){
+  if(!res || !res.ok || !res.dayLists) return null;
+  const key = res.dayLists.map(d=>d.join(",")).join("|");
+  const trips = getTrips();
+  const found = trips.find(x=>!x.sample && x.source === "builder" && x.startDate === res.startDate
+    && (x.days || []).map(d=>d.stops.map(s=>s.placeId).join(",")).join("|") === key);
+  return found ? found.id : null;
+}
+function saveBuilderTrip(){
+  const res = window._lastBuilder;
+  if(!res || !res.ok) return null;
+  const dup = builderSavedId(res);
+  if(dup){ toast(t("svAlreadySaved")); return getTrips().find(x=>x.id === dup) || null; }
+  const tr = tripFromBuilder(res);
+  const trips = getTrips();
+  trips.push(tr); saveTrips(trips);
+  toast(t("svSaved"));
+  buildAutoTripRender(res);
+  return tr;
+}
+function builderCompanionsChanged(){
+  if(window._bdTravTouched) return;
+  const c = ($("#bd-comp") || {}).value || "solo";
+  const el = $("#pl-trav");
+  if(el && BUILDER_COMPANIONS[c]) el.value = BUILDER_COMPANIONS[c].people;
+}
+function builderPickGov(govAr){
+  const el = $("#bd-gov");
+  if(el) el.value = govAr;
+  buildAutoTrip(false);
+}
+/* UI handler for the big Create button. regen=true ("Create again") advances
+   the variant until the result differs from the previous one (different
+   places/order, and a different governorate when the app chooses) — up to
+   10 tries; a pool exactly the size of the trip may legitimately repeat. */
+function buildAutoTrip(regen){
+  const type = (($("#bd-type") || {}).value) || "outing";
+  const companions = (($("#bd-comp") || {}).value) || "solo";
+  const people = Math.max(1, +((($("#pl-trav") || {}).value) || 2));
+  const days = Math.max(1, Math.min(14, +((($("#pl-days") || {}).value) || 3)));
+  const visitor = (($("#pl-vis") || {}).value) || "eg";
+  const budgetRaw = ((($("#bd-budget") || {}).value) || "").trim();
+  const gov = (($("#bd-gov") || {}).value) || "auto";
+  const startDate = (($("#bd-start") || {}).value) || todayLocal();
+  let variant = regen ? (window._builderVariant || 0) + 1 : 0;
+  const prev = window._lastBuilder;
+  let res = null, tries = 0;
+  do {
+    res = buildTrip({ type, companions, people, days, visitor,
+      budgetCap: budgetRaw === "" ? null : +budgetRaw, gov, startDate, variant });
+    tries++;
+    if(!regen || !res.ok || !prev || !prev.ok) break;
+    const same = res.gov.ar === prev.gov.ar
+      && res.dayLists.map(d=>d.join(",")).join("|") === prev.dayLists.map(d=>d.join(",")).join("|");
+    if(!same) break;
+    variant++;
+  } while(tries < 10);
+  window._builderVariant = variant;
+  window._lastBuilder = res;
+  buildAutoTripRender(res);
+}
+function buildAutoTripRender(res){
+  const out = $("#plan-out");
+  if(!out) return;
+  if(!res.ok){ out.innerHTML = builderRefusalHTML(res); return; }
+  out.innerHTML = builderResultHTML(res);
+  initTripMap(builderMapStops(res), "builder-map-shell");
+  const po = $("#plan-out");
+  if(po && po.scrollIntoView) po.scrollIntoView({ behavior: "smooth" });
+}
+function builderRefusalHTML(res){
+  const reasonKey = res.reason === "budgetTooLow" ? "bdBudgetTooLow" : "bdNoResults";
+  let html = '<div class="panel"><h2>⚠️ ' + esc(t(reasonKey)) + '</h2>';
+  if(res.gov) html += '<p class="muted">' + esc(typeof res.gov === "string" ? res.gov : L(res.gov)) + '</p>';
+  if(res.suggestions && res.suggestions.length){
+    html += '<p><b>' + esc(t("bdSuggestGov")) + '</b></p><div style="display:flex;gap:8px;flex-wrap:wrap">'
+      + res.suggestions.map(g=>'<button class="btn btn-ghost" type="button" onclick="MG.builderPickGov(\'' + esc(g.ar) + '\')">' + esc(L(g)) + '</button>').join("") + '</div>';
+  }
+  return html + '</div>';
+}
+function builderMapStops(res){
+  const out = [], seen = new Set();
+  res.dayLists.forEach((list, di)=>{
+    list.forEach(pid=>{
+      const p = getPlace(pid);
+      if(p && p.lat != null && p.lng != null && !seen.has(p.id)){ seen.add(p.id); out.push(p); }
+    });
+    const svc = res.dayServices[di] || {};
+    [svc.restaurantId, svc.hotelId].forEach(sid=>{
+      const s = sid ? getService(sid) : null;
+      if(s && s.lat != null && s.lng != null && !seen.has(s.id)){ seen.add(s.id); out.push(s); }
+    });
+  });
+  return out;
+}
+function builderResultHTML(res){
+  const typeName = t(BUILDER_TYPES[res.type].label);
+  const compName = t(BUILDER_COMPANIONS[res.companions].label);
+  const visitor = res.visitor === "foreign" ? t("foreign") : t("eg");
+  const govName = L(res.gov);
+  const savedId = builderSavedId(res);
+  const costLine = res.unknownCount > 0
+    ? '<b>' + esc(t("totalTickets")) + ': ' + fmt(res.groupKnown) + ' ' + esc(t("egp")) + '</b> <span class="muted">(' + esc(t("bdExcluding")) + ' ' + res.unknownCount + ' ' + esc(t("bdUnknownStops")) + ')</span>'
+    : '<b>' + esc(t("totalTickets")) + ': ' + fmt(res.groupKnown) + ' ' + esc(t("egp")) + '</b>';
+  const perPerson = '<span class="muted">' + esc(t("perPerson")) + ': ' + fmt(res.perPersonKnown) + ' ' + esc(t("egp")) + ' × ' + res.people + ' • ' + esc(visitor) + '</span>';
+  const budgetLine = res.budgetCap != null
+    ? '<div class="muted small">✅ ' + esc(t("bdWithinBudget")) + ' (' + fmt(res.budgetCap) + ' ' + esc(t("egp")) + ')</div>'
+    : '';
+  const notes = res.notes.map(n=>'<div class="bd-note">ℹ️ ' + esc(t(n)) + '</div>').join("");
+  const daysHTML = res.dayLists.map((list, di)=>{
+    const day = di + 1;
+    const svc = res.dayServices[di] || {};
+    const rows = list.map((pid, j)=>{
+      const p = getPlace(pid);
+      if(!p) return "";
+      const pr = res.visitor === "foreign" ? p.priceForeign : p.priceEg;
+      const priceTxt = pr == null ? esc(t("bdUnknownPrice")) : (pr === 0 ? esc(t("free")) : fmt(pr) + " " + esc(t("egp")));
+      const prev = j > 0 ? getPlace(list[j - 1]) : null;
+      const leg = prev ? legInfo(prev, p) : null;
+      return '<div>• <a href="#/place/' + p.id + '">' + esc(placeText(p, "name")) + '</a> — ' + esc(L(p.city)) + ' • ' + esc(L(p.duration) || "") + ' • ' + priceTxt + (leg ? ' • <span class="muted small">' + esc(legLabel(leg)) + '</span>' : "") + '</div>';
+    }).join("");
+    const rest = svc.restaurantId ? getService(svc.restaurantId) : null;
+    const hotel = svc.hotelId ? getService(svc.hotelId) : null;
+    const restRow = rest ? '<div>🍽️ <b>' + esc(t("bdLunch")) + ':</b> ' + esc(placeText(rest, "name")) + (rest.phone ? ' • <a href="tel:' + esc(rest.phone) + '">' + esc(rest.phone) + '</a>' : "") + '</div>' : "";
+    const hotelRow = hotel ? '<div>🏨 <b>' + esc(t("bdOvernight")) + ':</b> ' + esc(placeText(hotel, "name")) + (hotel.phone ? ' • <a href="tel:' + esc(hotel.phone) + '">' + esc(hotel.phone) + '</a>' : "") + '</div>' : "";
+    return '<div class="day-plan"><h4>📅 ' + esc(t("day")) + ' ' + day + ' — ' + esc(govName) + '</h4>' + rows + restRow + hotelRow + '</div>';
+  }).join("");
+  const dayCats = [...new Set(res.dayLists.flat().map(id=>{ const p = getPlace(id); return p ? p.cat : null; }).filter(Boolean))];
+  if(res.companions === "family" && dayCats.indexOf("family") < 0) dayCats.push("family");
+  const pack = packingFor(res.type, dayCats);
+  const packHTML = '<h3>🎒 ' + esc(t("packing")) + '</h3><ul class="pack-list">' + pack.map(x=>'<li>☑ ' + esc(x) + '</li>').join("") + '</ul>';
+  const saveBtn = savedId
+    ? '<a class="btn btn-teal" href="#/trip/' + savedId + '/day/1">✓ ' + esc(t("svViewTrips")) + '</a>'
+    : '<button class="btn btn-teal" type="button" onclick="MG.saveBuilderTrip()">💾 ' + esc(t("bdSaveTrip")) + '</button>';
+  return '<div class="panel" id="bd-result"><h2>✅ ' + esc(t("planReady")) + ' — ' + esc(typeName) + ' • ' + esc(govName) + '</h2>'
+    + '<p class="muted">' + esc(compName) + ' • ' + res.people + ' ' + esc(t("travelers")) + ' • ' + res.days + ' ' + esc(t("days")) + '</p>'
+    + '<p>' + costLine + ' ' + perPerson + '</p>' + budgetLine + notes
+    + '<div class="map-shell" id="builder-map-shell"></div>'
+    + daysHTML + packHTML
+    + '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">'
+    + '<button class="btn btn-ghost" type="button" onclick="MG.buildAutoTrip(true)">🔄 ' + esc(t("bdCreateAgain")) + '</button>'
+    + saveBtn
+    + '<button class="btn btn-ghost" type="button" onclick="window.print()">🖨 ' + esc(t("printPlan")) + '</button></div></div>';
+}
+/* Service stops (lunch restaurant / overnight hotel) on a saved trip's day
+   view. They are real services from the bundle, shown with a verified phone
+   link when one exists. */
+function builderDayServicesHTML(tr, day){
+  const ds = tr.dayServices && tr.dayServices[day - 1];
+  if(!ds) return "";
+  const rest = ds.restaurantId ? getService(ds.restaurantId) : null;
+  const hotel = ds.hotelId ? getService(ds.hotelId) : null;
+  if(!rest && !hotel) return "";
+  let html = '<div class="day-services">';
+  if(rest) html += '<div class="sv-row"><div class="sv-name"><b>🍽️ ' + esc(t("bdLunch")) + ': ' + esc(placeText(rest, "name")) + '</b><span>' + esc(rest.city || "") + (rest.phone ? ' • <a href="tel:' + esc(rest.phone) + '">' + esc(rest.phone) + '</a>' : "") + '</span></div></div>';
+  if(hotel) html += '<div class="sv-row"><div class="sv-name"><b>🏨 ' + esc(t("bdOvernight")) + ': ' + esc(placeText(hotel, "name")) + '</b><span>' + esc(hotel.city || "") + (hotel.phone ? ' • <a href="tel:' + esc(hotel.phone) + '">' + esc(hotel.phone) + '</a>' : "") + '</span></div></div>';
+  return html + '</div>';
+}
 
 /* ---------- trips (saved planner plans + a labelled sample trip) ---------- */
 const DAY_SLOTS = ["09:00", "11:30", "14:00", "16:30"];
@@ -3403,8 +3783,14 @@ function renderSchematicMap(shell, stops, noteKey){
     + xy.map((o,i)=>'<g class="map-pin"><rect x="'+(o.x-14)+'" y="'+(o.y-14)+'" width="28" height="28" rx="8" fill="'+(i===0?"#c9a227":"#5b3a1e")+'" stroke="#fff" stroke-width="2"/><text x="'+o.x+'" y="'+(o.y+5)+'" text-anchor="middle" font-size="14" font-weight="bold" fill="#fff">'+(i+1)+'</text></g>').join("")
     + '</svg><span class="map-note">'+esc(t(noteKey || "mapNote"))+'</span>';
 }
-function initTripMap(stops){
-  const shell = $("#trip-map-shell");
+/* shellId: "trip-map-shell" (default, saved-trip map view) or
+   "builder-map-shell" (automatic builder result — exactly one map per
+   result, all days flattened). The inner Leaflet div id follows the shell
+   so the two never collide. */
+function initTripMap(stops, shellId){
+  shellId = shellId || "trip-map-shell";
+  const mapId = shellId === "builder-map-shell" ? "builder-map" : "trip-map";
+  const shell = $("#" + shellId);
   if(!shell) return;
   const withCoords = stops.filter(p=>p.lat!=null && p.lng!=null);
   if(!withCoords.length){
@@ -3415,11 +3801,11 @@ function initTripMap(stops){
      The note says "loading the real map" until the load actually fails. */
   renderSchematicMap(shell, withCoords, "mapLoading");
   loadLeaflet().then(ok=>{
-    const shellNow = $("#trip-map-shell");
+    const shellNow = $("#" + shellId);
     if(!shellNow) return;
     if(!ok || !window.L){ renderSchematicMap(shellNow, withCoords, "mapNote"); return; }
-    shellNow.innerHTML = '<div id="trip-map" style="height:340px"></div>';
-    const el = $("#trip-map");
+    shellNow.innerHTML = '<div id="' + mapId + '" style="height:340px"></div>';
+    const el = $("#" + mapId);
     if(!el) return;
     try{
       const map = window.L.map(el, { scrollWheelZoom: false }).setView([withCoords[0].lat, withCoords[0].lng], 13);
@@ -3447,6 +3833,16 @@ function renderTripMap(id, day){
   day = Math.max(1, Math.min(tr.days.length, day||1));
   const d = tr.days[day-1];
   const stops = d.stops.map(st=>getPlace(st.placeId)).filter(Boolean);
+  /* Builder service stops (lunch restaurant / overnight hotel) ride on the
+     same map, after the place stops, numbered in sequence. */
+  const ds = tr.dayServices && tr.dayServices[day - 1];
+  const svcStops = [];
+  if(ds){
+    [ds.restaurantId, ds.hotelId].forEach(sid=>{
+      const s = sid ? getService(sid) : null;
+      if(s && s.lat != null && s.lng != null) svcStops.push(s);
+    });
+  }
   const totalKm = dayTotalKm(d.stops);
   const nowIdx = nowStopIndex(tr, day-1);
   const city = dayCity(tr, day);
@@ -3467,11 +3863,17 @@ function renderTripMap(id, day){
                    : '<span class="stop-clock">◷</span>')
           + '</div>';
       }).join("")
+    + svcStops.map((s, k)=>{
+        const label = s.id === ds.restaurantId ? t("bdLunch") : t("bdOvernight");
+        return '<div class="stop-row"><span class="stop-num">' + (d.stops.length + k + 1) + '</span>'
+          + '<div class="stop-info"><b>' + esc(label) + ': ' + esc(placeText(s, "name")) + '</b><span>' + esc(s.city || "") + '</span></div>'
+          + '<span class="stop-clock">◷</span></div>';
+      }).join("")
     + '<div style="margin-top:12px"><button class="btn btn-teal btn-block" type="button" onclick="location.hash=\'#/trip/'+tr.id+'/day/'+day+'\'">'+t("viewDayPlan")+'</button></div>'
     + '</div></section></div>';
   $("#view").innerHTML = html;
   try{ window.scrollTo(0,0); }catch(e){}
-  initTripMap(stops);
+  initTripMap(stops.concat(svcStops));
 }
 function renderTripDay(id, day){
   const tr = listTrips().find(x=>x.id===id);
@@ -3507,6 +3909,7 @@ function renderTripDay(id, day){
           + '</div>'+thumb+'</div></div>';
       }).join("")
     + '</div>'
+    + builderDayServicesHTML(tr, day)
     + '<div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button class="btn btn-teal" type="button" onclick="location.hash=\'#/trip/'+tr.id+'/map/'+day+'\'">🗺 '+t("viewMap")+'</button>'
     + '<button class="btn btn-ghost" type="button" onclick="location.hash=\'#/trip/'+tr.id+'/edit\'">✏️ '+t("svEditTrip")+'</button>'
     + '<button class="btn btn-ghost" type="button" onclick="MG.delTrip(\''+tr.id+'\')">'+t("deleteTrip")+'</button></div>'
@@ -4101,6 +4504,7 @@ window.MG_t = k => t(k);
 return {
   boot, setLang, showLangScreen, showNotifications, toggleFav, toggleTripSel: toggleTrip,
   openCat, searchHome, searchHomeKey, normAr, getSuggestions, setRate, submitRating, bookTicket, submitBookingRequest, setBookingTarget, buildPlan, savePlan, delPlan,
+  buildAutoTrip, saveBuilderTrip, builderPickGov, builderCompanionsChanged,
   todayGo, todaySet, todayGov, todayShow, todayBack, todayRestart, todayGenerate,
   friendsGo, friendsSet, friendsGov, friendsToggleInterest, friendsShow, friendsBack, friendsRestart, friendsGenerate, friendsShare, friendsShareURL, friendsShareText, friendsFromQuery,
   delTrip, saveTodayOuting, saveFriendsOuting, renameTrip, tripRemoveStop, tripMoveStop, tripAddStop, tripSetStart, tripAddDay, tripRemoveDay,
@@ -4112,6 +4516,11 @@ return {
   _setAds: (a)=>{ ads = a || []; },
   _trips: ()=>listTrips(), _sampleTrip: buildSampleTrip,
   _saveOuting: saveOuting, _tripFromOuting: tripFromOuting, _outingSavedId: outingSavedId, _findTrip: findTrip, _tripsKey: TRIPS_KEY,
+  /* Automatic trip builder seams (pure/sync except the map one). */
+  _buildTrip: buildTrip, _tripFromBuilder: tripFromBuilder, _builderGovs: todayGovList,
+  _builderSave: saveBuilderTrip, _builderSavedId: builderSavedId,
+  _builderMapStops: builderMapStops, _initBuilderMap: (stops)=>initTripMap(stops, "builder-map-shell"),
+  _builderTypes: ()=>BUILDER_TYPES, _builderCompanions: ()=>BUILDER_COMPANIONS, _getService: getService,
   _state: ()=>({ places, services, categories, ads, settings, lang, fdb: !!fdb }),
   _gateState: ()=>gateState, _gatePending: ()=>gatePending, _gateInfo: ()=>gateInfo,
   _gateDeviceId: gateDeviceId, _gateParseUA: gateParseUA, _gateSha256: gateSha256,

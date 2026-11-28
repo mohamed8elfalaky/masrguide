@@ -253,6 +253,9 @@ table.tickets th{background:var(--brown-2);color:#fff}
 .pick-item input{width:auto}
 .day-plan{border-inline-start:4px solid var(--gold);background:#fffdf3;border-radius:10px;padding:12px 14px;margin-bottom:10px}
 .day-plan h4{margin:0 0 6px}
+/* Automatic trip builder: honest-note callouts + service stops on a day view. */
+.bd-note{background:#fff7e0;border:1px solid #ecd27a;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:14px}
+.day-services{margin-top:12px}
 .pack-list{columns:2;column-gap:20px}
 .pack-list li{break-inside:avoid;margin-bottom:6px}
 .paywall-note{background:#fffdf3;border:1.5px solid #f5d76e;border-radius:var(--radius);padding:16px;margin:16px 0}

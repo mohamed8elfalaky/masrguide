@@ -67,6 +67,7 @@ function placeText(p, field){
 let lang = LS.get("lang", "ar");
 let places = [];
 let services = [];
+let nearbyOSM = {};   // mg_nearby_services: { placeId: [OSM service, ...] }
 let categories = [];
 let tripTypes = [];
 let cityRoutes = {};
@@ -172,6 +173,7 @@ function homeSections(){
 function seedData(){
   places = (window.MG_PLACES_V2 || []).map(p=>({...p, photos: (p.photos||[]).slice(0,3)}));
   services = (window.MG_SERVICES_V2 || []).map(s=>({...s}));
+  nearbyOSM = window.MG_NEARBY_V2 || {};
   categories = (window.MG_CATEGORIES_V2 || []).map(c=>({...c}));
   tripTypes = (window.MG_TRIP_TYPES_V2 || []).map(x=>({...x}));
   cityRoutes = window.MG_CITY_ROUTES_V2 || {};
@@ -213,10 +215,11 @@ async function loadFromFirestore(){
         return out;
       }catch(e){ return null; }
     };
-    const [rPlaces, rServices, rCats, rSettings, rTrans, rAds, rSpon, rPlans, rRatings] = await Promise.all([
+    const [rPlaces, rServices, rCats, rSettings, rTrans, rAds, rSpon, rPlans, rRatings, rNearby] = await Promise.all([
       readCol("mg_places"), readCol("mg_services"), readCol("mg_categories"),
       readCol("mg_settings"), readCol("mg_translations"), readCol("mg_ads"),
-      readCol("mg_sponsored"), readCol("mg_plans"), readCol("mg_ratings")
+      readCol("mg_sponsored"), readCol("mg_plans"), readCol("mg_ratings"),
+      readCol("mg_nearby_services")
     ]);
     if(rPlaces && rPlaces.length){
       const byId = {}; places.forEach(p=>byId[p.id]=p);
@@ -224,6 +227,7 @@ async function loadFromFirestore(){
       meta.totalPlaces = places.length;
     }
     if(rServices && rServices.length) services = rServices;
+    if(rNearby && rNearby.length){ rNearby.forEach(function(d){ if(d.placeId && Array.isArray(d.services)) nearbyOSM[d.placeId] = d.services; }); }
     if(rCats && rCats.length) categories = rCats;
     if(rSettings){
       /* mg_settings docs (written by the admin seed / editors):
@@ -1532,6 +1536,54 @@ function renderCategory(catId){
   bindSuggestInputs();
 }
 
+var MG_NEARBY_I18N = {
+  nearbyServices: {ar:"خدمات قريبة من المكان", en:"Services near this place", fr:"Services à proximité", de:"Dienste in der Nähe", es:"Servicios cercanos", it:"Servizi vicini", ru:"Услуги рядом", zh:"附近服务", ja:"近くのサービス", tr:"Yakındaki hizmetler", pt:"Serviços próximos"},
+  pharmacy:   {ar:"صيدليات", en:"Pharmacies", fr:"Pharmacies", de:"Apotheken", es:"Farmacias", it:"Farmacie", ru:"Аптеки", zh:"药店", ja:"薬局", tr:"Eczaneler", pt:"Farmácias"},
+  supermarket:{ar:"سوبر ماركت", en:"Supermarkets", fr:"Supermarchés", de:"Supermärkte", es:"Supermercados", it:"Supermercati", ru:"Супермаркеты", zh:"超市", ja:"スーパーマーケット", tr:"Süpermarketler", pt:"Supermercados"},
+  restaurant: {ar:"مطاعم", en:"Restaurants", fr:"Restaurants", de:"Restaurants", es:"Restaurantes", it:"Ristoranti", ru:"Рестораны", zh:"餐厅", ja:"レストラン", tr:"Restoranlar", pt:"Restaurantes"},
+  hospital:   {ar:"مستشفيات", en:"Hospitals", fr:"Hôpitaux", de:"Krankenhäuser", es:"Hospitales", it:"Ospedali", ru:"Больницы", zh:"医院", ja:"病院", tr:"Hastaneler", pt:"Hospitais"},
+  osmSource:  {ar:"البيانات: © OpenStreetMap contributors — ODbL", en:"Data: © OpenStreetMap contributors — ODbL", fr:"Données : © contributeurs OpenStreetMap — ODbL", de:"Daten: © OpenStreetMap-Mitwirkende — ODbL", es:"Datos: © colaboradores de OpenStreetMap — ODbL", it:"Dati: © contributori di OpenStreetMap — ODbL", ru:"Данные: © участники OpenStreetMap — ODbL", zh:"数据：© OpenStreetMap 贡献者 — ODbL", ja:"データ：© OpenStreetMap 寄稿者 — ODbL", tr:"Veriler: © OpenStreetMap katkıcıları — ODbL", pt:"Dados: © contribuidores do OpenStreetMap — ODbL"},
+  osmNone:    {ar:"لا توجد خدمات قريبة مسجلة ضمن 2.5 كم.", en:"No nearby services recorded within 2.5 km.", fr:"Aucun service à proximité enregistré dans un rayon de 2,5 km.", de:"Keine Dienste im Umkreis von 2,5 km erfasst.", es:"No hay servicios cercanos registrados en 2,5 km.", it:"Nessun servizio vicino registrato entro 2,5 km.", ru:"Поблизости (2,5 км) услуг не зарегистрировано.", zh:"2.5 公里内没有已登记的附近服务。", ja:"2.5 km 以内に登録されたサービスはありません。", tr:"2,5 km içinde kayıtlı yakın hizmet yok.", pt:"Nenhum serviço próximo registado num raio de 2,5 km."}
+};
+function t3(k){
+  if(typeof I18N !== "undefined" && I18N[lang] && I18N[lang][k]) return I18N[lang][k];
+  var row = MG_NEARBY_I18N[k];
+  if(!row) return k;
+  return row[lang] || row.en || k;
+}
+function fmtDist(m){
+  if(m == null) return "";
+  if(m < 1000) return fmt(m) + " " + (lang === "ar" ? "م" : "m");
+  return (Math.round(m / 100) / 10) + " " + (lang === "ar" ? "كم" : "km");
+}
+/* OSM services for a place: verified coords only, nearest first. */
+function osmNearbyServices(p){
+  if(!p || !nearbyOSM) return [];
+  return (nearbyOSM[p.id] || []).filter(function(s){ return s.lat != null && s.lng != null; })
+    .slice().sort(function(a, b){ return (a.distanceM || 0) - (b.distanceM || 0); });
+}
+function osmNearbyHTML(p){
+  var list = osmNearbyServices(p);
+  if(!list.length) return "";
+  var groups = ["pharmacy", "supermarket", "restaurant", "hospital"];
+  var icons = { pharmacy: "💊", supermarket: "🛒", restaurant: "🍽", hospital: "🏥" };
+  var body = groups.map(function(g){
+    var items = list.filter(function(s){ return s.type === g; });
+    if(!items.length) return "";
+    return '<h3>' + icons[g] + ' ' + esc(t3(g)) + '</h3>' + items.map(function(s){
+      var btn = (typeof directionsBtn === "function") ? directionsBtn(s, "btn-sm")
+        : '<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="' + esc(mapsUrl(s)) + '">🧭 ' + esc(t2("directions")) + '</a>';
+      return '<div class="svc-card"><b>' + esc(L(s.name)) + '</b><div class="muted small">📍 ' + esc(fmtDist(s.distanceM))
+        + (s.phone ? ' • 📞 <a href="tel:' + esc(s.phone) + '">' + esc(s.phone) + '</a>' : "")
+        + '</div><div style="margin-top:6px">' + btn + '</div></div>';
+    }).join("");
+  }).join("");
+  if(!body) return "";
+  return '<h2 style="margin-top:18px">🗺 ' + esc(t3("nearbyServices")) + '</h2><div class="svc-grid">'
+    + body + '</div>'
+    + '<p class="muted small">' + esc(t3("osmSource")) + ' • <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">openstreetmap.org/copyright</a></p>';
+}
+
 /* ---------- place detail ---------- */
 function renderPlace(id){
   const p = getPlace(id);
@@ -1589,6 +1641,7 @@ function renderPlace(id){
     + '<h2 style="margin-top:18px">🗺 '+t2("nearbyMap")+'</h2><div class="map-shell" id="nearby-map-shell"></div>'
     + '<h2 style="margin-top:18px">📍 '+t("nearby")+'</h2><div class="svc-grid">'
     + (function(){ var b = svcBlock("restaurant","🍽",t("restaurants")) + svcBlock("hotel","🏨",t("hotels")) + svcBlock("market","🛒",t("markets")) + svcBlock("pharmacy","💊",t("pharmacies")); return b || '<p class="muted">'+esc(t("nearbyEmpty"))+'</p>'; })()
+    + osmNearbyHTML(p)
     + '</div>'
     + (nearbyAds? '<div class="ad-slot">'+nearbyAds+'</div>' : "")
     + '<h2 style="margin-top:18px">⭐ '+t("rateIt")+'</h2>'
@@ -1667,6 +1720,7 @@ function renderCredits(){
         }).join("")
       + '</table></div>';
   }
+  html += '<p class="muted small" style="margin-top:14px">🗺 ' + esc(t3("osmSource")) + ' — <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> • <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">ODbL</a></p>';
   html += '</section></div>';
   $("#view").innerHTML = html;
   try{ window.scrollTo(0,0); }catch(e){}

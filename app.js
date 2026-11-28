@@ -1011,6 +1011,7 @@ function route(){
   if(parts[0]==="planner") return renderPlanner();
   if(parts[0]==="trips") return renderTrips();
   if(parts[0]==="trip" && parts[2]==="map") return renderTripMap(parts[1], +(parts[3]||1));
+  if(parts[0]==="trip" && parts[2]==="edit") return renderTripEdit(parts[1]);
   if(parts[0]==="trip" && parts[2]==="day") return renderTripDay(parts[1], +(parts[3]||1));
   if(parts[0]==="trip") return renderTripDay(parts[1], 1);
   if(parts[0]==="favorites") return renderFavorites();
@@ -1161,7 +1162,7 @@ function renderHome(){
   /* hero is full-bleed; the rest lives in the wrap */
   html += '<section class="section"><div class="plan-banner"><div class="pb-text"><h2>🏥 '+t("services")+'</h2><p>'+t("svcIntro")+'</p><button class="btn" type="button" onclick="location.hash=\'#/services\'">'+t("viewAll")+arrowEnd()+'</button></div></div></section>';
   const heroHtml = (secs.indexOf("hero")>=0) ? P.hero : "";
-  const rest = todayBannerHTML() + friendsBannerHTML() + html.replace(P.hero, "");
+  const rest = todayBannerHTML() + friendsBannerHTML() + tripsBannerHTML() + html.replace(P.hero, "");
   $("#view").innerHTML = heroHtml + '<div class="wrap">' + rest + '</div>';
   applySettings();
   observeAds();
@@ -1903,7 +1904,8 @@ function todayResultsHTML(){
     html += res.picks.map(function(v,i){ return todayCardHTML(v, res.ans, "#"+(i+1)); }).join("");
     if(res.alt) html += '<h3 style="margin-top:18px">🔀 '+esc(t("tdAlt"))+'</h3>' + todayCardHTML(res.alt, res.ans, "↪");
   }
-  html += '<div style="margin-top:16px"><button class="btn btn-ghost" type="button" onclick="MG.todayRestart()">↺ '+esc(t("tdRestart"))+'</button></div></section></div>';
+  var tdActions = res.picks.length ? outingSaveBtnHTML(res, "today") : "";
+  html += '<div style="margin-top:16px">'+tdActions+'<button class="btn btn-ghost" type="button" onclick="MG.todayRestart()">↺ '+esc(t("tdRestart"))+'</button></div></section></div>';
   return html;
 }
 function renderToday(){
@@ -2103,6 +2105,7 @@ function friendsResultsHTML(){
   }
   var actions = '<button class="btn btn-ghost" type="button" onclick="MG.friendsRestart()">↺ '+esc(t("tdRestart"))+'</button>';
   if(res.picks.length) actions = '<button class="btn" type="button" onclick="MG.friendsShare()">🔗 '+esc(t("shShare"))+'</button> ' + actions;
+  if(res.picks.length) actions = outingSaveBtnHTML(res, "friends") + actions;
   html += '<div style="margin-top:16px">'+actions+'</div><p id="sh-msg" class="muted small" aria-live="polite"></p></section></div>';
   return html;
 }
@@ -2346,12 +2349,32 @@ function slotEnd(start){
   const h = (+parts[0]||0) + 2, m = +parts[1]||0;
   return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");
 }
-function getTrips(){ return LS.get("trips", []); }
-function saveTrips(list){ LS.set("trips", list); }
+/* Saved trips live in ONE versioned localStorage key (mg_trips_v1).
+   Older installs stored them under mg_trips: the first read migrates
+   that list once (adds v:1 + source:"planner") and deletes the old key,
+   so there is exactly one source of truth. */
+const TRIPS_KEY = "trips_v1";
+function getTrips(){
+  let list = LS.get(TRIPS_KEY, null);
+  if(list != null) return Array.isArray(list) ? list : [];
+  const old = LS.get("trips", null);
+  if(old == null) return [];
+  const migrated = (Array.isArray(old) ? old : []).map(function(tr){
+    tr.v = 1; if(!tr.source) tr.source = "planner"; return tr;
+  });
+  LS.set(TRIPS_KEY, migrated);
+  try{ localStorage.removeItem("mg_trips"); }catch(e){}
+  return migrated;
+}
+function saveTrips(list){ LS.set(TRIPS_KEY, list); }
 function tripDates(days){
-  const start = new Date(); start.setHours(0,0,0,0);
-  const end = new Date(start); end.setDate(end.getDate()+days-1);
-  return { start: start.toISOString().slice(0,10), end: end.toISOString().slice(0,10) };
+  // todayLocal() is the LOCAL calendar date (Cairo). Parse it as UTC
+  // midnight ("Z") so toISOString() round-trips the same date in every
+  // timezone — new Date("...T00:00:00") is LOCAL midnight, and toISOString()
+  // then shifts it back a day east of UTC (Cairo is UTC+2).
+  const start = todayLocal();
+  const d = new Date(start+"T00:00:00Z"); d.setDate(d.getDate()+days-1);
+  return { start: start, end: d.toISOString().slice(0,10) };
 }
 function fmtDate(iso){
   try{
@@ -2372,8 +2395,86 @@ function tripFromPlan(plan){
     title: plan.title, city: plan.city || "",
     coverPlaceId: plan.coverPlaceId || (plan.dayLists[0] && plan.dayLists[0][0]) || "",
     startDate: dates.start, endDate: dates.end,
-    days, createdAt: Date.now(), sample: false
+    days, createdAt: Date.now(), sample: false, source: "planner", v: 1
   };
+}
+
+/* ---------- saved outings: today + friends -> #/trips (2026-11-28) ----------
+   An outing (3 suggestions + 1 alternative) saves as a ONE-DAY trip in the
+   same versioned store as planner trips (mg_trips_v1): place IDs only,
+   rendered from the live data bundle — never a second copy of place data.
+   Auto-name comes from the places themselves; the owner renames it in the
+   trip editor. Saving the same outing twice does NOT duplicate it: the
+   results screen then shows a "view in My trips" link to the saved trip. */
+
+/* Auto-name from the places: first place name + " + N places". */
+function outingTitleFromPlaces(ids){
+  const names = ids.map(id=>{ const p=getPlace(id); return p?placeText(p,"name"):""; }).filter(Boolean);
+  if(!names.length) return t("trips");
+  if(names.length===1) return names[0];
+  return names[0]+" + "+(names.length-1)+" "+t("places");
+}
+function tripFromOuting(ids, source){
+  const dates = tripDates(1);
+  const govs = [...new Set(ids.map(id=>{ const p=getPlace(id); return p?L(p.gov):""; }).filter(Boolean))];
+  return {
+    id: "trip-"+Date.now().toString(36),
+    title: outingTitleFromPlaces(ids),
+    city: (getPlace(ids[0]) ? getPlace(ids[0]).city : ""),
+    coverPlaceId: ids[0] || "",
+    startDate: dates.start, endDate: dates.end,
+    days: [{ date: dates.start, title: govs.join(" + "), stops: ids.map((pid,j)=>({ placeId: pid, time: DAY_SLOTS[j] || "09:00" })) }],
+    createdAt: Date.now(), sample: false, source: source, v: 1
+  };
+}
+/* The saved trip id for this exact outing (same source + same ordered
+   place ids), or null — used to dedupe saves and to swap the save button
+   for a "view" link once saved. */
+function outingSavedId(ids, source){
+  const clean = (ids||[]).filter(id=>getPlace(id));
+  if(!clean.length) return null;
+  const trips = getTrips();
+  const found = trips.find(x=>!x.sample && x.source===source && x.days.length===1
+    && x.days[0].stops.map(s=>s.placeId).join(",")===clean.join(","));
+  return found ? found.id : null;
+}
+function saveOuting(ids, source){
+  const clean = (ids||[]).filter(id=>getPlace(id));   /* real places only */
+  if(!clean.length) return null;
+  const dup = outingSavedId(clean, source);
+  if(dup){ toast(t("svAlreadySaved")); return getTrips().find(x=>x.id===dup) || null; }
+  const tr = tripFromOuting(clean, source);
+  const trips = getTrips();
+  trips.push(tr); saveTrips(trips);
+  toast(t("svSaved"));
+  return tr;
+}
+function saveTodayOuting(){
+  const res = todayGenerate(todayAns);
+  const ids = res.picks.map(v=>v.place.id).concat(res.alt ? [res.alt.place.id] : []);
+  saveOuting(ids, "today");
+  renderToday();
+}
+function saveFriendsOuting(){
+  const res = friendsGenerate(friendsAns);
+  const ids = res.picks.map(v=>v.place.id).concat(res.alt ? [res.alt.place.id] : []);
+  saveOuting(ids, "friends");
+  renderFriends();
+}
+/* Save button on a results screen, or a "view in My trips" link when this
+   exact outing is already saved. */
+function outingSaveBtnHTML(res, source){
+  const ids = res.picks.map(v=>v.place.id).concat(res.alt ? [res.alt.place.id] : []);
+  const savedId = outingSavedId(ids, source);
+  if(savedId) return '<a class="btn btn-teal" href="#/trip/'+savedId+'/day/1">✓ '+esc(t("svViewTrips"))+'</a> ';
+  const fn = source==="today" ? "MG.saveTodayOuting()" : "MG.saveFriendsOuting()";
+  return '<button class="btn btn-teal" type="button" onclick="'+fn+'">💾 '+esc(t("svSaveOuting"))+'</button> ';
+}
+/* Home strip: saved trips live in ONE place (#/trips). */
+function tripsBannerHTML(){
+  return '<section class="section"><div class="plan-banner"><div class="pb-text"><h2>✈️ '+esc(t("trips"))+'</h2><p>'+esc(t("svHomeTrips"))+'</p>'
+    + '<button class="btn" type="button" onclick="location.hash=\'#/trips\'">'+esc(t("svViewTrips"))+' '+arrowEnd()+'</button></div>'
+    + '<div class="pb-art" style="font-size:56px;text-align:center">✈️</div></div></section>';
 }
 /* Sample trip: real top-rated Cairo places WITH coordinates (so the map
    can pin them). Giza Pyramids has no coordinates in the data, so it is
@@ -2392,7 +2493,7 @@ function buildSampleTrip(){
   });
   return { id: "trip-sample-cairo", title: { ar: "القاهرة في ٣ أيام", en: "Cairo in 3 Days" },
     city: { ar: "القاهرة", en: "Cairo" }, coverPlaceId: "giza-pyramids",
-    startDate: dates.start, endDate: dates.end, days, createdAt: 0, sample: true };
+    startDate: dates.start, endDate: dates.end, days, createdAt: 0, sample: true, source: "planner", v: 1 };
 }
 function listTrips(){
   const saved = getTrips();
@@ -2475,7 +2576,8 @@ function tripCard(tr){
     + '<div class="trip-progress">'+codes.map((c,i)=>'<span class="tp-dot'+(i===0?" done":"")+'" style="left:'+(codes.length>1 ? (i/(codes.length-1)*100) : 50)+'%"></span>').join("")+'</div>'
     + '<div class="trip-stop-codes">'+codes.map((c,i)=>'<span style="left:'+(codes.length>1 ? (i/(codes.length-1)*100) : 50)+'%" title="'+esc(codeTitles[i]||"")+'">'+esc(c)+'</span>').join("")+'</div>'
     + '<div class="trip-actions"><button class="btn btn-teal" type="button" onclick="event.stopPropagation();location.hash=\'#/trip/'+tr.id+'/day/1\'">'+t("viewDayPlan")+'</button>'
-    + '<button class="btn btn-ghost" type="button" onclick="event.stopPropagation();location.hash=\'#/trip/'+tr.id+'/map/1\'">'+t("viewMap")+'</button></div>'
+    + '<button class="btn btn-ghost" type="button" onclick="event.stopPropagation();location.hash=\'#/trip/'+tr.id+'/map/1\'">'+t("viewMap")+'</button>'
+    + '<button class="btn btn-ghost" type="button" onclick="event.stopPropagation();location.hash=\'#/trip/'+tr.id+'/edit\'">✏️ '+t("svEditTrip")+'</button></div>'
     + '</div></article>';
 }
 function renderTrips(){
@@ -2488,6 +2590,7 @@ function renderTrips(){
   } else {
     if(trips.some(x=>x.sample)) html += '<p class="muted small">ℹ️ '+t("sampleTripNote")+'</p>';
     html += trips.map(tripCard).join("");
+    html += '<p class="muted small">💾 '+t("svSavedTripNote")+'</p>';
   }
   html += '</section></div>';
   $("#view").innerHTML = html;
@@ -2522,6 +2625,137 @@ function optimizeDay(id, day){
   saveTrips(trips);
   toast(t("routeOptimized"));
   renderTripMap(id, day);
+}
+
+/* ---------- saved-trip editor (#/trip/:id/edit) ----------
+   Every edit writes to mg_trips_v1 immediately and re-renders, so the
+   change is visible at once. Stops store place IDs only; the editor
+   renders names/prices/hours from the live data bundle, and a stop whose
+   place no longer exists shows as unavailable (never invented). */
+function findTrip(id){ return getTrips().find(x=>x.id===id) || null; }
+function updateTrip(tr){
+  const all = getTrips();
+  const i = all.findIndex(x=>x.id===tr.id);
+  if(i>=0){ all[i]=tr; saveTrips(all); }
+  return tr;
+}
+function renameTrip(id, title){
+  const tr = findTrip(id); if(!tr) return false;
+  title = String(title||"").trim(); if(!title) return false;
+  tr.title = title; updateTrip(tr); toast(t("svEditSaved")); return true;
+}
+function tripRemoveStop(id, day, idx){
+  const tr = findTrip(id); if(!tr || !tr.days[day-1]) return false;
+  tr.days[day-1].stops.splice(idx, 1);
+  tr.days[day-1].stops.forEach((st,i)=>{ st.time = DAY_SLOTS[i] || "09:00"; });
+  updateTrip(tr); toast(t("svPlaceRemoved")); return true;
+}
+function tripMoveStop(id, day, idx, dir){
+  const tr = findTrip(id); if(!tr || !tr.days[day-1]) return false;
+  const stops = tr.days[day-1].stops, j = idx+dir;
+  if(idx<0 || idx>=stops.length || j<0 || j>=stops.length) return false;
+  const tmp = stops[idx]; stops[idx] = stops[j]; stops[j] = tmp;
+  stops.forEach((st,i)=>{ st.time = DAY_SLOTS[i] || "09:00"; });
+  updateTrip(tr); return true;
+}
+function tripAddStop(id, day, placeId){
+  const tr = findTrip(id); if(!tr || !tr.days[day-1]) return false;
+  const p = getPlace(placeId); if(!p) return false;
+  if(tr.days[day-1].stops.some(s=>s.placeId===placeId)) return false;
+  tr.days[day-1].stops.push({ placeId, time: DAY_SLOTS[tr.days[day-1].stops.length] || "09:00" });
+  updateTrip(tr); toast(t("svPlaceAdded")); return true;
+}
+function tripSetStart(id, iso){
+  const tr = findTrip(id); if(!tr) return false;
+  const d = new Date(iso+"T00:00:00Z"); if(isNaN(d)) return false;
+  tr.startDate = iso;
+  tr.days.forEach((dd,i)=>{ const dt = new Date(d); dt.setDate(dt.getDate()+i); dd.date = dt.toISOString().slice(0,10); });
+  const end = new Date(d); end.setDate(end.getDate()+tr.days.length-1);
+  tr.endDate = end.toISOString().slice(0,10);
+  updateTrip(tr); toast(t("svEditSaved")); return true;
+}
+function tripAddDay(id){
+  const tr = findTrip(id); if(!tr) return false;
+  const last = new Date(tr.days[tr.days.length-1].date+"T00:00:00Z");
+  last.setDate(last.getDate()+1);
+  tr.days.push({ date: last.toISOString().slice(0,10), title: "", stops: [] });
+  const end = new Date(tr.startDate+"T00:00:00Z"); end.setDate(end.getDate()+tr.days.length-1);
+  tr.endDate = end.toISOString().slice(0,10);
+  updateTrip(tr); toast(t("svEditSaved")); return true;
+}
+function tripRemoveDay(id, day){
+  const tr = findTrip(id); if(!tr || tr.days.length<=1 || !tr.days[day-1]) return false;
+  if(tr.days[day-1].stops.length) return false;   /* only empty days */
+  tr.days.splice(day-1, 1);
+  tr.days.forEach((dd,i)=>{ const dt = new Date(tr.startDate+"T00:00:00Z"); dt.setDate(dt.getDate()+i); dd.date = dt.toISOString().slice(0,10); });
+  const end = new Date(tr.startDate+"T00:00:00Z"); end.setDate(end.getDate()+tr.days.length-1);
+  tr.endDate = end.toISOString().slice(0,10);
+  updateTrip(tr); toast(t("svEditSaved")); return true;
+}
+/* UI wrappers: mutate, then re-render the editor so the change is visible. */
+function tripRemoveStopUI(id, day, idx){ if(tripRemoveStop(id, day, idx)) renderTripEdit(id); }
+function tripMoveStopUI(id, day, idx, dir){ if(tripMoveStop(id, day, idx, dir)) renderTripEdit(id); }
+function tripAddStopUI(id, day, pid){ if(tripAddStop(id, day, pid)) renderTripEdit(id); }
+function tripAddDayUI(id){ if(tripAddDay(id)) renderTripEdit(id); }
+function tripRemoveDayUI(id, day){ if(tripRemoveDay(id, day)) renderTripEdit(id); }
+function tripSetStartUI(id, iso){ if(tripSetStart(id, iso)) renderTripEdit(id); }
+function renderTripEdit(id){
+  const tr = findTrip(id);
+  if(!tr){ location.hash = "#/trips"; return; }
+  const title = typeof tr.title==="string" ? tr.title : L(tr.title);
+  let html = '<div class="wrap"><section class="section">'
+    + '<p><a href="#/trip/'+tr.id+'/day/1">← '+esc(title)+'</a></p>'
+    + '<h2>✏️ '+esc(t("svEditTrip"))+'</h2>'
+    + '<div class="panel"><label>'+esc(t("svRename"))+'</label>'
+    + '<input class="sv-input" id="sv-title" value="'+esc(title)+'" placeholder="'+esc(t("svRenamePh"))+'" onchange="MG.renameTrip(\''+tr.id+'\', this.value)">'
+    + '<div style="margin-top:12px"><label>'+esc(t("svStartDate"))+'</label>'
+    + '<input class="sv-input" id="sv-start" type="date" value="'+esc(tr.startDate)+'" onchange="MG.tripSetStartUI(\''+tr.id+'\', this.value)"></div>'
+    + '<p class="muted small" style="margin-top:12px">💾 '+esc(t("svSavedTripNote"))+'</p></div>';
+  tr.days.forEach(function(d, di){
+    const day = di+1;
+    html += '<div class="panel"><div class="stops-head"><div><h3 style="margin:0">'+esc(t("day"))+' '+day+' • '+esc(fmtDate(d.date))+'</h3>'
+      + '<div class="muted small">'+esc(dayTitle(tr, day)||"")+'</div></div>'
+      + (tr.days.length>1 && !d.stops.length ? '<button class="btn btn-sm btn-danger" type="button" onclick="MG.tripRemoveDayUI(\''+tr.id+'\','+day+')">'+esc(t("svRemoveDay"))+'</button>' : '')
+      + '</div>';
+    if(!d.stops.length) html += '<p class="muted">'+esc(t("svDayEmpty"))+'</p>';
+    d.stops.forEach(function(st, si){
+      const p = getPlace(st.placeId);
+      if(!p){
+        html += '<div class="sv-row"><div class="sv-name"><b>'+esc(t("svUnavailable"))+'</b></div>'
+          + '<button class="btn btn-sm btn-danger" type="button" onclick="MG.tripRemoveStopUI(\''+tr.id+'\','+day+','+si+')">'+esc(t("svRemoveStop"))+'</button></div>';
+        return;
+      }
+      html += '<div class="sv-row"><div class="sv-name"><b>'+esc(placeText(p,"name"))+'</b><span>'+esc(L(p.city))+' • '+esc(priceLabel(p))+'</span></div>'
+        + '<button class="sv-mv" type="button" aria-label="'+esc(t("svMoveUp"))+'" '+(si===0?"disabled":"")+' onclick="MG.tripMoveStopUI(\''+tr.id+'\','+day+','+si+',-1)">↑</button>'
+        + '<button class="sv-mv" type="button" aria-label="'+esc(t("svMoveDown"))+'" '+(si===d.stops.length-1?"disabled":"")+' onclick="MG.tripMoveStopUI(\''+tr.id+'\','+day+','+si+',1)">↓</button>'
+        + '<button class="btn btn-sm btn-danger" type="button" onclick="MG.tripRemoveStopUI(\''+tr.id+'\','+day+','+si+')">'+esc(t("svRemoveStop"))+'</button></div>';
+    });
+    html += '<div style="margin-top:10px"><label>'+esc(t("svAddPlace"))+'</label>'
+      + '<input class="sv-input" id="sv-add-'+day+'" placeholder="'+esc(t("svAddPlacePh"))+'" oninput="MG.tripAddFilter(\''+tr.id+'\','+day+',this.value)">'
+      + '<div class="sv-add-list" id="sv-add-list-'+day+'"></div></div></div>';
+  });
+  html += '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-teal" type="button" onclick="MG.tripAddDayUI(\''+tr.id+'\')">+ '+esc(t("svAddDay"))+'</button>'
+    + '<button class="btn btn-ghost" type="button" onclick="location.hash=\'#/trip/'+tr.id+'/day/1\'">'+esc(t("svDone"))+'</button>'
+    + '<button class="btn btn-danger" type="button" onclick="MG.delTrip(\''+tr.id+'\')">'+esc(t("deleteTrip"))+'</button></div>'
+    + '</section></div>';
+  $("#view").innerHTML = html;
+  try{ window.scrollTo(0,0); }catch(e){}
+}
+/* Add-place search: real places only, Arabic-normalized (diacritics,
+   hamzas, ة/ه, ي/ى ignored — same normAr as the smart search), places
+   already in the day excluded, max 8 hits. */
+function tripAddFilter(id, day, q){
+  const box = document.getElementById("sv-add-list-"+day);
+  if(!box) return;
+  q = normAr(q||"").trim();
+  if(q.length < 2){ box.innerHTML = ""; return; }
+  const tr = findTrip(id);
+  const inDay = tr && tr.days[day-1] ? new Set(tr.days[day-1].stops.map(s=>s.placeId)) : new Set();
+  const hits = places.filter(p=>!inDay.has(p.id)
+    && normAr(placeText(p,"name")+" "+L(p.city)+" "+L(p.gov)).includes(q)).slice(0,8);
+  box.innerHTML = hits.length
+    ? hits.map(p=>'<button class="btn btn-ghost btn-block" type="button" style="text-align:start" onclick="MG.tripAddStopUI(\''+id+'\','+day+',\''+p.id+'\')">+ '+esc(placeText(p,"name"))+' — '+esc(L(p.city))+'</button>').join("")
+    : '<p class="muted small">'+esc(t("svNoMatchAdd"))+'</p>';
 }
 
 /* ---------- trip map (Leaflet + OSM, SVG schematic fallback) ---------- */
@@ -2677,7 +2911,7 @@ function renderTripDay(id, day){
     + '<div class="timeline">'
     + d.stops.map((st,i)=>{
         const p = getPlace(st.placeId);
-        if(!p) return "";
+        if(!p) return '<div class="tl-item"><div class="tl-time">'+esc(st.time)+'</div><div class="tl-card"><div class="tl-text"><h3>'+esc(t("svUnavailable"))+'</h3></div></div></div>';
         const prev = i>0 ? getPlace(d.stops[i-1].placeId) : null;
         const leg = prev ? legInfo(prev, p) : null;
         const ph = placePhotos(p)[0];
@@ -2686,11 +2920,13 @@ function renderTripDay(id, day){
         return '<div class="tl-item'+(i===nowIdx?" now":"")+'"><div class="tl-time">'+esc(st.time)+'</div>'
           + '<div class="tl-card" onclick="location.hash=\'#/place/'+p.id+'\'"><div class="tl-text"><h3>'+esc(placeText(p,"name"))+'</h3>'
           + (desc? '<p>'+esc(desc.slice(0,90))+(desc.length>90?"…":"")+'</p>' : "")
+          + '<div class="muted small">'+esc(priceLabel(p))+(p.hours? ' • '+esc(L(p.hours)) : "")+'</div>' 
           + (leg? '<div class="tl-leg">▲ '+esc(legLabel(leg))+'</div>' : "")
           + '</div>'+thumb+'</div></div>';
       }).join("")
     + '</div>'
     + '<div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button class="btn btn-teal" type="button" onclick="location.hash=\'#/trip/'+tr.id+'/map/'+day+'\'">🗺 '+t("viewMap")+'</button>'
+    + '<button class="btn btn-ghost" type="button" onclick="location.hash=\'#/trip/'+tr.id+'/edit\'">✏️ '+t("svEditTrip")+'</button>'
     + '<button class="btn btn-ghost" type="button" onclick="MG.delTrip(\''+tr.id+'\')">'+t("deleteTrip")+'</button></div>'
     + '</section></div>';
   $("#view").innerHTML = html;
@@ -3255,12 +3491,15 @@ return {
   openCat, searchHome, searchHomeKey, normAr, getSuggestions, setRate, submitRating, bookTicket, submitBookingRequest, setBookingTarget, buildPlan, savePlan, delPlan,
   todayGo, todaySet, todayGov, todayShow, todayBack, todayRestart, todayGenerate,
   friendsGo, friendsSet, friendsGov, friendsToggleInterest, friendsShow, friendsBack, friendsRestart, friendsGenerate, friendsShare, friendsShareURL, friendsShareText, friendsFromQuery,
-  delTrip, optimizeDay, subscribePlan, submitCheckout, checkoutMethodChanged, toggleAdVideo, botToggle, botStart, botAddToPlanner,
+  delTrip, saveTodayOuting, saveFriendsOuting, renameTrip, tripRemoveStop, tripMoveStop, tripAddStop, tripSetStart, tripAddDay, tripRemoveDay,
+  tripRemoveStopUI, tripMoveStopUI, tripAddStopUI, tripAddDayUI, tripRemoveDayUI, tripSetStartUI, tripAddFilter,
+  optimizeDay, subscribePlan, submitCheckout, checkoutMethodChanged, toggleAdVideo, botToggle, botStart, botAddToPlanner,
   _bot: ()=>bot, _botConfig: botConfig, _botGenerate: botGeneratePlan, _botPacking: botPackingFor,
   _todayGenerate: todayGenerate, _todayParseHours: todayParseHours, _todayCardHTML: todayCardHTML,
   _friendsGenerate: friendsGenerate, _friendsCardHTML: friendsCardHTML, _friendsShareURL: friendsShareURL, _friendsShareText: friendsShareText, _friendsFromQuery: friendsFromQuery, _outingConfig: outingConfig, _setOutingOverrides: setOutingOverrides,
   _setAds: (a)=>{ ads = a || []; },
   _trips: ()=>listTrips(), _sampleTrip: buildSampleTrip,
+  _saveOuting: saveOuting, _tripFromOuting: tripFromOuting, _outingSavedId: outingSavedId, _findTrip: findTrip, _tripsKey: TRIPS_KEY,
   _state: ()=>({ places, services, categories, ads, settings, lang, fdb: !!fdb })
 };
 })();

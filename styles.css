@@ -449,3 +449,15 @@ table.tickets th{background:var(--brown-2);color:#fff}
 .td-lines b{color:var(--brown-2)}
 .td-body h4{margin:14px 0 8px;font-size:16px}
 @media (max-width:700px){ .td-opts{grid-template-columns:1fr 1fr} }
+/* ---------- saved trips editor (2026-11-28) ---------- */
+.sv-row{display:flex;gap:8px;align-items:center;padding:10px 4px;border-top:1px solid var(--line)}
+.sv-row:first-of-type{border-top:none}
+.sv-row .sv-name{flex:1;min-width:0}
+.sv-row .sv-name b{display:block;font-size:15px}
+.sv-row .sv-name span{font-size:13px;color:var(--muted)}
+.sv-mv{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:15px;cursor:pointer;flex-shrink:0}
+.sv-mv:disabled{opacity:.35;cursor:default}
+.sv-input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-size:16px;font-family:inherit;background:#fff}
+.sv-add-list{display:grid;gap:6px;margin-top:8px}
+@media (max-width:700px){ .sv-row{flex-wrap:wrap} }
+

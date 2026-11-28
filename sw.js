@@ -6,11 +6,11 @@
    cached. Firebase/Firestore hosts are NEVER intercepted or cached: the
    lock state and all live data always come from the network.
    Bump CACHE on every app-shell release. */
-const CACHE = "masrguide-v2-5";
+const CACHE = "masrguide-v2-6";
 const SHELL = [
   "./", "./index.html",
-  "./styles.css?v=2.4", "./app.js?v=2.4", "./i18n-v2.js?v=2.4",
-  "./data-v2.js?v=2.4", "./firebase-config.js?v=2.4",
+  "./styles.css?v=2.9", "./app.js?v=3.1", "./i18n-v2.js?v=3.1",
+  "./data-v2.js?v=3.1", "./firebase-config.js?v=2.8",
   "./manifest.json",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-512-maskable.png"
 ];
@@ -48,7 +48,7 @@ self.addEventListener("fetch", (e) => {
       fetch(req).then((res) => {
         if (res && res.ok) caches.open(CACHE).then((c) => c.put(req, res.clone())).catch(() => {});
         return res;
-      }).catch(() => caches.match(req).then((hit) => hit || new Response("offline", { status: 503 })))
+      }).catch(() => caches.match(req).then((hit) => hit || caches.match(req, { ignoreSearch: true })).then((hit) => hit || new Response("offline", { status: 503 })))
     );
     return;
   }

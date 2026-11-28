@@ -1012,6 +1012,7 @@ function route(){
   if(parts[0]==="checkout") return renderCheckout(parts[1]);
   if(parts[0]==="services") return renderServices();
   if(parts[0]==="today") return renderToday();
+  if(parts[0]==="friends") return renderFriends();
   return renderHome();
 }
 window.addEventListener("hashchange", route);
@@ -1153,7 +1154,7 @@ function renderHome(){
   /* hero is full-bleed; the rest lives in the wrap */
   html += '<section class="section"><div class="plan-banner"><div class="pb-text"><h2>🏥 '+t("services")+'</h2><p>'+t("svcIntro")+'</p><button class="btn" type="button" onclick="location.hash=\'#/services\'">'+t("viewAll")+arrowEnd()+'</button></div></div></section>';
   const heroHtml = (secs.indexOf("hero")>=0) ? P.hero : "";
-  const rest = todayBannerHTML() + html.replace(P.hero, "");
+  const rest = todayBannerHTML() + friendsBannerHTML() + html.replace(P.hero, "");
   $("#view").innerHTML = heroHtml + '<div class="wrap">' + rest + '</div>';
   applySettings();
   observeAds();
@@ -1664,6 +1665,56 @@ function renderCredits(){
 }
 
 
+/* ---------- shared outings config (today + friends) ----------
+   ONE config object for both outing flows. Admin-editable via Firestore
+   mg_settings doc "bot" field `outings` (outingConfig() merges the admin
+   overrides onto these bundled defaults — same pattern as botConfig()).
+   The admin settings screen writes bot.outings.{today,friends}.
+   Schema — outings.<flow> = {
+     weights: { govBonus, interestBonus, featured, priceKnown, priceFits,
+       durationFits }            (score points; friends-only: interestBonus),
+     minGovCandidates: <number>  (relax governorate to all-Egypt below this),
+     texts: { <lang>: { bannerTitle, bannerSub, bannerCta, qPeople|qGroup,
+       qBudget, qInterests, qGov, qTime, results } }   (per-language
+       overrides; empty = use the td- and fo- i18n keys),
+     options: { people|group: [...], budget: [...], time: [...] }
+       (value lists; labels come from the td- and fo- i18n keys) } */
+const MG_OUTINGS_DEFAULTS = {
+  today: {
+    weights: { govBonus: 20, interestBonus: 0, featured: 1, priceKnown: 2, priceFits: 3, durationFits: 1 },
+    minGovCandidates: 4,
+    texts: {},
+    options: { people: ["1","2","35","6"], budget: [0,100,300,1000,"any"], time: [2,5,12] }
+  },
+  friends: {
+    weights: { govBonus: 20, interestBonus: 5, featured: 1, priceKnown: 2, priceFits: 3, durationFits: 1 },
+    minGovCandidates: 4,
+    texts: {},
+    options: { group: ["2","35","610","10"], budget: [0,500,1500,5000,"any"], time: [2,5,12] }
+  }
+};
+function outingConfig(){
+  var d = JSON.parse(JSON.stringify(MG_OUTINGS_DEFAULTS));
+  var ov = (settings && settings.bot && settings.bot.outings) || {};
+  ["today","friends"].forEach(function(f){
+    if(!ov[f]) return;
+    if(ov[f].weights) Object.assign(d[f].weights, ov[f].weights);
+    if(ov[f].minGovCandidates!=null) d[f].minGovCandidates = ov[f].minGovCandidates;
+    if(ov[f].texts) d[f].texts = ov[f].texts;
+    if(ov[f].options) Object.keys(ov[f].options).forEach(function(k){ d[f].options[k] = ov[f].options[k]; });
+  });
+  return d;
+}
+function outingText(flow, key, fallbackKey){
+  var cfg = outingConfig()[flow];
+  if(cfg.texts && cfg.texts[lang] && cfg.texts[lang][key]) return cfg.texts[lang][key];
+  return t(fallbackKey);
+}
+function setOutingOverrides(ov){
+  settings.bot = settings.bot || {};
+  settings.bot.outings = ov;
+}
+
 /* ---------- "عايز أخرج النهارده" — today outing (2026-11-28) ----------
    Rule-based over the site's own data. ZERO cost: no paid API, no keys,
    no external calls. 3 questions: people -> per-person ticket budget ->
@@ -1699,13 +1750,14 @@ function todayParseHours(str){
   if(/أسبوع|أسابيع/.test(s)) cand(56);
   return best;
 }
-function todayScore(p, a){
-  var s = 0, price = todayPriceOf(p), durH = todayParseHours(L(p.duration));
-  if(a.gov && (p.gov.ar===a.gov || L(p.gov)===a.gov)) s += 20;
+function todayScore(p, a, oc){
+  oc = oc || outingConfig().today;
+  var w = oc.weights, s = 0, price = todayPriceOf(p), durH = todayParseHours(L(p.duration));
+  if(a.gov && (p.gov.ar===a.gov || L(p.gov)===a.gov)) s += w.govBonus;
   var r = avgRating(p); if(r!=null) s += r;
-  if(p.featured) s += 1;
-  if(price!=null){ s += 2; if(price<=a.budgetCap) s += 3; }
-  if(durH!=null && durH<=a.timeH) s += 1;
+  if(p.featured) s += w.featured;
+  if(price!=null){ s += w.priceKnown; if(price<=a.budgetCap) s += w.priceFits; }
+  if(durH!=null && durH<=a.timeH) s += w.durationFits;
   return s;
 }
 function todayWhy(p, a){
@@ -1739,12 +1791,13 @@ function todayGenerate(ans){
     if(durH!=null && durH > a.timeH) return false;
     return true;
   }
+  var oc = outingConfig().today;
   var cand = places.filter(passes), relaxedGov = false;
   if(a.gov){
     var inGov = cand.filter(function(p){ return p.gov.ar===a.gov || L(p.gov)===a.gov; });
-    if(inGov.length >= 4) cand = inGov; else relaxedGov = true;
+    if(inGov.length >= oc.minGovCandidates) cand = inGov; else relaxedGov = true;
   }
-  var scored = cand.map(function(p){ return {p:p, s:todayScore(p,a)}; });
+  var scored = cand.map(function(p){ return {p:p, s:todayScore(p,a,oc)}; });
   scored.sort(function(x,y){ return y.s-x.s || (avgRating(y.p)||0)-(avgRating(x.p)||0) || (x.p.id<y.p.id?-1:1); });
   if(!scored.length) return {picks:[], alt:null, relaxedGov:relaxedGov, ans:a};
   var picks = scored.slice(0,3).map(function(x){ return todayViewFor(x.p, a); });
@@ -1796,8 +1849,8 @@ function todayCardHTML(v, a, label){
     + '</div></article>';
 }
 function todayBannerHTML(){
-  return '<section class="section"><div class="plan-banner"><div class="pb-text"><h2>🎯 '+esc(t("tdTitle"))+'</h2><p>'+esc(t("tdSub"))+'</p>'
-    + '<button class="btn" type="button" onclick="MG.todayGo()">'+esc(t("tdStart"))+' '+arrowEnd()+'</button></div>'
+  return '<section class="section"><div class="plan-banner"><div class="pb-text"><h2>🎯 '+esc(outingText("today","bannerTitle","tdTitle"))+'</h2><p>'+esc(outingText("today","bannerSub","tdSub"))+'</p>'
+    + '<button class="btn" type="button" onclick="MG.todayGo()">'+esc(outingText("today","bannerCta","tdStart"))+' '+arrowEnd()+'</button></div>'
     + '<div class="pb-art" style="font-size:56px;text-align:center">🎯</div></div></section>';
 }
 function todayStepHTML(){
@@ -1808,23 +1861,23 @@ function todayStepHTML(){
     : '<a class="btn btn-ghost" href="#/home">'+esc(t("home"))+'</a>';
   var html = '<div class="wrap"><section class="section">'+stepTag;
   if(s===0){
-    html += '<h2>🎯 '+esc(t("tdTitle"))+'</h2><p class="muted">'+esc(t("tdSub"))+'</p><h3>'+esc(t("tdQPeople"))+'</h3><div class="td-opts">'
+    html += '<h2>🎯 '+esc(outingText("today","bannerTitle","tdTitle"))+'</h2><p class="muted">'+esc(outingText("today","bannerSub","tdSub"))+'</p><h3>'+esc(outingText("today","qPeople","tdQPeople"))+'</h3><div class="td-opts">'
       + [["1", t("tdP1")], ["2", t("tdP2")], ["35", t("tdP35")], ["6", t("tdP6")]].map(function(o){
           return '<button type="button" class="td-opt'+(todayAns.people===o[0]?" on":"")+'" onclick="MG.todaySet(\'people\',\''+o[0]+'\')">'+esc(o[1])+'</button>';
         }).join("") + '</div>';
   } else if(s===1){
-    html += '<h2>'+esc(t("tdQBudget"))+'</h2><div class="td-opts">'
+    html += '<h2>'+esc(outingText("today","qBudget","tdQBudget"))+'</h2><div class="td-opts">'
       + [[0,"tdBudgetFree"],[100,"tdBudget100"],[300,"tdBudget300"],[1000,"tdBudget1000"],["any","tdBudgetAny"]].map(function(o){
           var val = (o[0]==="any") ? "Infinity" : String(o[0]);
           return '<button type="button" class="td-opt'+(String(todayAns.budgetCap)===val?" on":"")+'" onclick="MG.todaySet(\'budgetCap\', '+val+')">'+esc(t(o[1]))+'</button>';
         }).join("") + '</div>';
   } else if(s===2){
-    html += '<h2>'+esc(t("tdQCity"))+'</h2><div class="panel"><label>'+esc(t("governorate"))+'</label>'
+    html += '<h2>'+esc(outingText("today","qGov","tdQCity"))+'</h2><div class="panel"><label>'+esc(t("governorate"))+'</label>'
       + '<select id="td-gov" onchange="MG.todayGov(this.value)"><option value="">'+esc(t("tdAnywhere"))+'</option>'
       + todayGovList().map(function(g){
           return '<option value="'+esc(g.ar)+'"'+(todayAns.gov===g.ar?" selected":"")+'>'+esc(L(g))+'</option>';
         }).join("")
-      + '</select><h3 style="margin-top:14px">'+esc(t("tdQTime"))+'</h3><div class="td-opts">'
+      + '</select><h3 style="margin-top:14px">'+esc(outingText("today","qTime","tdQTime"))+'</h3><div class="td-opts">'
       + [[2,"tdTime2"],[5,"tdTimeHalf"],[12,"tdTimeFull"]].map(function(o){
           return '<button type="button" class="td-opt'+(todayAns.timeH===o[0]?" on":"")+'" onclick="MG.todaySet(\'timeH\', '+o[0]+')">'+esc(t(o[1]))+'</button>';
         }).join("") + '</div>'
@@ -1836,7 +1889,7 @@ function todayStepHTML(){
 function todayResultsHTML(){
   var res = todayGenerate(todayAns);
   var html = '<div class="wrap"><section class="section"><p><a href="#/home">← '+esc(t("home"))+'</a></p>'
-    + '<h2>🎯 '+esc(t("tdResults"))+'</h2>';
+    + '<h2>🎯 '+esc(outingText("today","results","tdResults"))+'</h2>';
   if(!res.picks.length){
     html += '<p class="muted">'+esc(t("tdNoMatch"))+'</p>';
   } else {
@@ -1877,6 +1930,212 @@ function todayBack(){ if(todayAns.step>0){ todayAns.step--; renderToday(); } els
 function todayRestart(){
   todayAns = {step:0, people:"2", peopleN:2, peopleRange:false, budgetCap:Infinity, gov:"", timeH:12};
   renderToday();
+}
+
+/* ---------- "عايز أخرج مع صحابي" — friends outing (2026-11-28) ----------
+   Same rule-based engine as the today flow, over the site's own data.
+   ZERO cost, no paid API, no keys, no external calls. 3 questions:
+   group size -> SHARED ticket budget (whole group) -> interests
+   (multi-select, read dynamically from categories) + governorate + time.
+   Cost: REAL ticket price only (priceEg, else priceForeign); unknown price
+   -> "غير مؤكد", never invented. Total = price x group size (representative
+   count for ranges, shown with ≈). Transport: the place's real `transport`
+   field only; shown only when present, never invented. Directions:
+   directionsBtn() returns "" when lat/lng is null (audit rule). Nearby:
+   servicesNear() — verified coords only, <=10 km, real distances.
+   Config (weights / minGovCandidates / texts / options) lives in the shared
+   MG_OUTINGS_DEFAULTS + outingConfig() above; admin overrides via
+   Firestore mg_settings doc "bot" field `outings.friends`. */
+var friendsAns = {step:0, group:"2", groupN:2, groupRange:false, budgetCap:Infinity, interests:[], gov:"", timeH:12};
+function friendsPriceOf(p){ return todayPriceOf(p); }
+function friendsScore(p, a, oc){
+  oc = oc || outingConfig().friends;
+  var w = oc.weights, s = 0, price = friendsPriceOf(p), durH = todayParseHours(L(p.duration));
+  if(a.gov && (p.gov.ar===a.gov || L(p.gov)===a.gov)) s += w.govBonus;
+  if(a.interests && a.interests.length && a.interests.indexOf(p.cat)>=0) s += w.interestBonus;
+  var r = avgRating(p); if(r!=null) s += r;
+  if(p.featured) s += w.featured;
+  if(price!=null){ s += w.priceKnown; if(price * a.groupN <= a.budgetCap) s += w.priceFits; }
+  if(durH!=null && durH<=a.timeH) s += w.durationFits;
+  return s;
+}
+function friendsWhy(p, a, oc){
+  oc = oc || outingConfig().friends;
+  var parts = [], price = friendsPriceOf(p), durH = todayParseHours(L(p.duration));
+  var r = avgRating(p);
+  if(a.gov && (p.gov.ar===a.gov || L(p.gov)===a.gov)) parts.push(t("tdWhyGov").replace("{gov}", esc(L(p.gov))));
+  if(a.interests && a.interests.length && a.interests.indexOf(p.cat)>=0){
+    var c = categories.find(function(x){ return x.id===p.cat; });
+    if(c) parts.push(t("foWhyInterest").replace("{cat}", esc(L(c.name))));
+  }
+  if(r!=null && r>=4) parts.push(t("tdWhyRating").replace("{r}", String(r)));
+  if(price!=null){
+    if(price===0) parts.push(t("tdWhyFree"));
+    else if(price * a.groupN <= a.budgetCap) parts.push(t("foWhyPrice").replace("{p}", fmt(price)));
+  }
+  if(durH!=null && durH<=a.timeH && L(p.duration)) parts.push(t("tdWhyDuration").replace("{d}", esc(L(p.duration))));
+  if(p.featured) parts.push(t("tdWhyFeatured"));
+  if(!parts.length) parts.push(t("tdWhyTop"));
+  return parts.slice(0,3).join(" • ");
+}
+function friendsViewFor(p, a){
+  var near = servicesNear(p).slice(0,3);
+  return {place:p, price:friendsPriceOf(p), duration:L(p.duration)||"", why:friendsWhy(p,a),
+    transport:L(p.transport)||"",
+    nearby: near.map(function(s){ return {id:s.id, name:L(s.name), type:s.type, dist:s._distKm}; }),
+    hasCoords: (p.lat!=null && p.lng!=null)};
+}
+function friendsGenerate(ans){
+  var oc = outingConfig().friends;
+  var a = {group: ans.group||"2", groupN: ans.groupN||2, groupRange: !!ans.groupRange,
+    budgetCap: (ans.budgetCap==null ? Infinity : ans.budgetCap),
+    interests: (ans.interests||[]).slice(), gov: ans.gov||"",
+    timeH: (ans.timeH==null ? 12 : ans.timeH)};
+  function passes(p){
+    if(a.interests.length && a.interests.indexOf(p.cat)<0) return false;
+    var price = friendsPriceOf(p);
+    if(price!=null && price * a.groupN > a.budgetCap) return false;
+    var durH = todayParseHours(L(p.duration));
+    if(durH!=null && durH > a.timeH) return false;
+    return true;
+  }
+  var cand = places.filter(passes), relaxedGov = false;
+  if(a.gov){
+    var inGov = cand.filter(function(p){ return p.gov.ar===a.gov || L(p.gov)===a.gov; });
+    if(inGov.length >= oc.minGovCandidates) cand = inGov; else relaxedGov = true;
+  }
+  var scored = cand.map(function(p){ return {p:p, s:friendsScore(p,a,oc)}; });
+  scored.sort(function(x,y){ return y.s-x.s || (avgRating(y.p)||0)-(avgRating(x.p)||0) || (x.p.id<y.p.id?-1:1); });
+  if(!scored.length) return {picks:[], alt:null, relaxedGov:relaxedGov, ans:a};
+  var picks = scored.slice(0,3).map(function(x){ return friendsViewFor(x.p, a); });
+  var alt = null, i;
+  for(i=3;i<scored.length;i++){
+    if(scored[i].p.cat !== scored[0].p.cat){ alt = friendsViewFor(scored[i].p, a); break; }
+  }
+  if(!alt && scored.length>3) alt = friendsViewFor(scored[3].p, a);
+  return {picks:picks, alt:alt, relaxedGov:relaxedGov, ans:a};
+}
+function friendsCostHTML(v, a){
+  if(v.price==null) return '<b>'+esc(t("tdCost"))+':</b> '+esc(t("tdCostUnknown"));
+  if(v.price===0) return '<b>'+esc(t("tdCost"))+':</b> '+esc(t("free"));
+  var pp = fmt(v.price)+" "+t("egp")+" "+esc(t("foPerPerson"));
+  var tot = (a.groupRange ? "≈ " : "") + fmt(v.price * a.groupN) + " " + t("egp");
+  return '<b>'+esc(t("tdCost"))+':</b> '+esc(pp)+' • '+esc(t("tdTotal"))+': '+esc(tot);
+}
+function friendsCardHTML(v, a, label){
+  var p = v.place;
+  return '<article class="td-card">'
+    + coverHTML(p,"place-cover")
+    + '<div class="td-body"><span class="td-rank">'+esc(label)+'</span>'
+    + '<h3><a href="#/place/'+p.id+'">'+esc(placeText(p,"name"))+'</a></h3>'
+    + '<div class="place-meta"><span>📍 '+esc(L(p.city))+' • '+esc(L(p.gov))+'</span>'
+    + (avgRating(p)!=null ? '<span class="stars">'+stars(avgRating(p))+' '+avgRating(p)+'</span>' : "")
+    + '</div>'
+    + '<div class="td-why">💡 <b>'+esc(t("tdWhy"))+'</b> '+v.why+'</div>'
+    + '<div class="td-lines"><div>'+friendsCostHTML(v,a)+'</div>'
+    + '<div><b>'+esc(t("duration"))+':</b> '+(v.duration ? esc(v.duration) : esc(t("tdDurationUnknown")))+'</div>'
+    + (v.transport ? '<div><b>🚌 '+esc(t("foTransport"))+':</b> '+esc(v.transport)+'</div>' : '')
+    + '</div>'
+    + '<div class="place-actions">'+directionsBtn(p)+'<a class="btn btn-teal" href="#/place/'+p.id+'">'+esc(t("details"))+'</a></div>'
+    + '<h4>📍 '+esc(t("tdNearby"))+'</h4>'+todayNearbyHTML(v)
+    + '</div></article>';
+}
+function friendsBannerHTML(){
+  return '<section class="section"><div class="plan-banner"><div class="pb-text"><h2>👥 '+esc(outingText("friends","bannerTitle","foTitle"))+'</h2><p>'+esc(outingText("friends","bannerSub","foSub"))+'</p>'
+    + '<button class="btn" type="button" onclick="MG.friendsGo()">'+esc(outingText("friends","bannerCta","foStart"))+' '+arrowEnd()+'</button></div>'
+    + '<div class="pb-art" style="font-size:56px;text-align:center">👥</div></div></section>';
+}
+function friendsStepHTML(){
+  var s = friendsAns.step;
+  var stepTag = '<p class="muted small">'+esc(t("tdStep").replace("{n}", String(Math.min(s+1,3))))+'</p>';
+  var back = s>0
+    ? '<button class="btn btn-ghost" type="button" onclick="MG.friendsBack()">'+esc(t("back"))+'</button>'
+    : '<a class="btn btn-ghost" href="#/home">'+esc(t("home"))+'</a>';
+  var html = '<div class="wrap"><section class="section">'+stepTag;
+  if(s===0){
+    html += '<h2>👥 '+esc(outingText("friends","bannerTitle","foTitle"))+'</h2><p class="muted">'+esc(outingText("friends","bannerSub","foSub"))+'</p><h3>'+esc(outingText("friends","qGroup","foQGroup"))+'</h3><div class="td-opts">'
+      + [["2", "foG2"], ["35", "foG35"], ["610", "foG610"], ["10", "foG10"]].map(function(o){
+          return '<button type="button" class="td-opt'+(friendsAns.group===o[0]?" on":"")+'" onclick="MG.friendsSet(\'group\',\''+o[0]+'\')">'+esc(t(o[1]))+'</button>';
+        }).join("") + '</div>';
+  } else if(s===1){
+    html += '<h2>'+esc(outingText("friends","qBudget","foQBudget"))+'</h2><div class="td-opts">'
+      + [[0,"foBudgetFree"],[500,"foBudget500"],[1500,"foBudget1500"],[5000,"foBudget5000"],["any","foBudgetAny"]].map(function(o){
+          var val = (o[0]==="any") ? "Infinity" : String(o[0]);
+          return '<button type="button" class="td-opt'+(String(friendsAns.budgetCap)===val?" on":"")+'" onclick="MG.friendsSet(\'budgetCap\', '+val+')">'+esc(t(o[1]))+'</button>';
+        }).join("") + '</div>';
+  } else if(s===2){
+    html += '<h2>'+esc(outingText("friends","qInterests","foQInterests"))+'</h2><div class="td-opts">'
+      + categories.map(function(c){
+          var on = friendsAns.interests.indexOf(c.id)>=0;
+          return '<button type="button" class="td-opt'+(on?" on":"")+'" onclick="MG.friendsToggleInterest(\''+c.id+'\')">'+esc(c.icon||"")+' '+esc(L(c.name))+'</button>';
+        }).join("")
+      + '<button type="button" class="td-opt'+(friendsAns.interests.length===0?" on":"")+'" onclick="MG.friendsToggleInterest(\'\')">'+esc(t("foInterestsAll"))+'</button>'
+      + '</div><div class="panel" style="margin-top:14px"><label>'+esc(t("governorate"))+'</label>'
+      + '<select id="fo-gov" onchange="MG.friendsGov(this.value)"><option value="">'+esc(t("tdAnywhere"))+'</option>'
+      + todayGovList().map(function(g){
+          return '<option value="'+esc(g.ar)+'"'+(friendsAns.gov===g.ar?" selected":"")+'>'+esc(L(g))+'</option>';
+        }).join("")
+      + '</select><h3 style="margin-top:14px">'+esc(outingText("friends","qTime","tdQTime"))+'</h3><div class="td-opts">'
+      + [[2,"tdTime2"],[5,"tdTimeHalf"],[12,"tdTimeFull"]].map(function(o){
+          return '<button type="button" class="td-opt'+(friendsAns.timeH===o[0]?" on":"")+'" onclick="MG.friendsSet(\'timeH\', '+o[0]+')">'+esc(t(o[1]))+'</button>';
+        }).join("") + '</div>'
+      + '<div style="margin-top:14px"><button class="btn btn-teal btn-block" type="button" onclick="MG.friendsShow()">'+esc(t("tdShowResults"))+'</button></div></div>';
+  }
+  html += '<div style="margin-top:14px">'+back+'</div></section></div>';
+  return html;
+}
+function friendsResultsHTML(){
+  var res = friendsGenerate(friendsAns);
+  var html = '<div class="wrap"><section class="section"><p><a href="#/home">← '+esc(t("home"))+'</a></p>'
+    + '<h2>👥 '+esc(outingText("friends","results","foResults"))+'</h2>';
+  if(!res.picks.length){
+    html += '<p class="muted">'+esc(t("foNoMatch"))+'</p>';
+  } else {
+    html += res.picks.map(function(v,i){ return friendsCardHTML(v, res.ans, "#"+(i+1)); }).join("");
+    if(res.alt) html += '<h3 style="margin-top:18px">🔀 '+esc(t("tdAlt"))+'</h3>' + friendsCardHTML(res.alt, res.ans, "↪");
+  }
+  html += '<div style="margin-top:16px"><button class="btn btn-ghost" type="button" onclick="MG.friendsRestart()">↺ '+esc(t("tdRestart"))+'</button></div></section></div>';
+  return html;
+}
+function renderFriends(){
+  if(friendsAns.step>=3){ $("#view").innerHTML = friendsResultsHTML(); }
+  else { $("#view").innerHTML = friendsStepHTML(); }
+  try{ window.scrollTo(0,0); }catch(e){}
+}
+function friendsGo(){
+  friendsAns = {step:0, group:"2", groupN:2, groupRange:false, budgetCap:Infinity, interests:[], gov:"", timeH:12};
+  location.hash = "#/friends";
+  renderFriends();
+}
+function friendsSet(field, value){
+  if(field==="group"){
+    friendsAns.group = value;
+    friendsAns.groupN = value==="2"?2 : value==="35"?4 : value==="610"?8 : 12;
+    friendsAns.groupRange = (value!=="2");
+    friendsAns.step = 1;
+  } else if(field==="budgetCap"){
+    friendsAns.budgetCap = value;
+    friendsAns.step = 2;
+  } else if(field==="timeH"){
+    friendsAns.timeH = value;
+    friendsAns.step = 3;
+  }
+  renderFriends();
+}
+function friendsGov(v){ friendsAns.gov = v||""; }
+function friendsToggleInterest(id){
+  if(id===""){ friendsAns.interests = []; }
+  else {
+    var i = friendsAns.interests.indexOf(id);
+    if(i>=0) friendsAns.interests.splice(i,1); else friendsAns.interests.push(id);
+  }
+  renderFriends();
+}
+function friendsShow(){ friendsAns.step = 3; renderFriends(); }
+function friendsBack(){ if(friendsAns.step>0){ friendsAns.step--; renderFriends(); } else { location.hash = "#/home"; } }
+function friendsRestart(){
+  friendsAns = {step:0, group:"2", groupN:2, groupRange:false, budgetCap:Infinity, interests:[], gov:"", timeH:12};
+  renderFriends();
 }
 
 /* ---------- planner (v1 logic + v1.2 delegation fix) ---------- */
@@ -2898,9 +3157,11 @@ return {
   boot, setLang, showLangScreen, showNotifications, toggleFav, toggleTripSel: toggleTrip,
   openCat, searchHome, searchHomeKey, normAr, getSuggestions, setRate, submitRating, bookTicket, submitBookingRequest, setBookingTarget, buildPlan, savePlan, delPlan,
   todayGo, todaySet, todayGov, todayShow, todayBack, todayRestart, todayGenerate,
+  friendsGo, friendsSet, friendsGov, friendsToggleInterest, friendsShow, friendsBack, friendsRestart, friendsGenerate,
   delTrip, optimizeDay, subscribePlan, submitCheckout, checkoutMethodChanged, toggleAdVideo, botToggle, botStart, botAddToPlanner,
   _bot: ()=>bot, _botConfig: botConfig, _botGenerate: botGeneratePlan, _botPacking: botPackingFor,
   _todayGenerate: todayGenerate, _todayParseHours: todayParseHours, _todayCardHTML: todayCardHTML,
+  _friendsGenerate: friendsGenerate, _friendsCardHTML: friendsCardHTML, _outingConfig: outingConfig, _setOutingOverrides: setOutingOverrides,
   _setAds: (a)=>{ ads = a || []; },
   _trips: ()=>listTrips(), _sampleTrip: buildSampleTrip,
   _state: ()=>({ places, services, categories, ads, settings, lang, fdb: !!fdb })

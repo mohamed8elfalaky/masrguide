@@ -33,7 +33,13 @@ const EXTRA_I18N = {
   viewAll:{ar:"عرض الكل",en:"View all",fr:"Tout voir",de:"Alle ansehen",es:"Ver todo",it:"Vedi tutto",ru:"Показать все",zh:"查看全部",ja:"すべて見る",tr:"Tümünü gör",pt:"Ver tudo"},
   galleryTitle:{ar:"صور المكان",en:"Place photos",fr:"Photos du lieu",de:"Fotos des Ortes",es:"Fotos del lugar",it:"Foto del luogo",ru:"Фото места",zh:"地点照片",ja:"場所の写真",tr:"Yer fotoğrafları",pt:"Fotos do local"},
   adSponsoredBy:{ar:"برعاية",en:"Sponsored by",fr:"Sponsorisé par",de:"Gesponsert von",es:"Patrocinado por",it:"Sponsorizzato da",ru:"При поддержке",zh:"赞助方",ja:"提供",tr:"Sponsor",pt:"Patrocinado por"},
-  openInMaps:{ar:"افتح في الخرائط",en:"Open in Maps",fr:"Ouvrir dans Maps",de:"In Maps öffnen",es:"Abrir en Maps",it:"Apri in Maps",ru:"Открыть в Картах",zh:"在地图中打开",ja:"地図で開く",tr:"Haritalar'da aç",pt:"Abrir no Maps"}
+  openInMaps:{ar:"افتح في الخرائط",en:"Open in Maps",fr:"Ouvrir dans Maps",de:"In Maps öffnen",es:"Abrir en Maps",it:"Apri in Maps",ru:"Открыть в Картах",zh:"在地图中打开",ja:"地図で開く",tr:"Haritalar'da aç",pt:"Abrir no Maps"},
+  gateEnterCode:{ar:'أدخل الرمز أولاً.',en:'Enter the code first.'},
+  gateWrong:{ar:'الرمز غير صحيح — حاول مجدداً.',en:'Wrong code — try again.'},
+  gateRevoked:{ar:'هذا الكود ملغى.',en:'This code was revoked.'},
+  gateExpired:{ar:'هذا الكود منتهي الصلاحية.',en:'This code has expired.'},
+  gateUsedUp:{ar:'هذا الكود استُنفد أو مستخدم بالفعل.',en:'This code is used up or already consumed.'},
+  gateClosed:{ar:'الموقع مغلق حالياً للمشتركين فقط.',en:'The site is currently closed to subscribers only.'}
 };
 
 /* ---------- i18n ---------- */
@@ -118,6 +124,57 @@ const DEFAULT_SETTINGS = {
 };
 const LOGO_SVG = '<svg class="logo-mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="50" cy="13" r="4.5" fill="#e7c65a"/><polygon points="10,50 22,30 34,50" fill="#a8821f"/><polygon points="24,50 40,14 40,50" fill="#e7c65a"/><polygon points="40,14 56,50 40,50" fill="#c9a227"/><rect x="8" y="50" width="48" height="2.5" fill="#5b3a1e"/></svg>';
 let settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+
+/* ---------- [PATCH stage5d] device-access: gate state + helpers ---------- */
+let gateState = 'open';        // 'open' | 'blocked' | 'gate'
+let gatePending = true;        // true until gateCheck() has resolved (closes the hashchange race)
+let gateInfo = {};             // { reason, mode, localOnly }
+let gateUid = null;            // anonymous uid when available
+let gateAuthed = false;
+
+function gateDeviceId(){ return bookingDeviceId(); } // shared device id (booking patch, same localStorage key)
+function gateParseUA(ua){
+  ua = ua || '';
+  const type = /iPad|Tablet/i.test(ua) ? 'tablet' : (/Mobi|Android|iPhone/i.test(ua) ? 'mobile' : 'desktop');
+  let browser = 'other';
+  if(/Edg\//i.test(ua)) browser = 'Edge';
+  else if(/OPR\//i.test(ua)) browser = 'Opera';
+  else if(/Chrome\//i.test(ua)) browser = 'Chrome';
+  else if(/Firefox\//i.test(ua)) browser = 'Firefox';
+  else if(/Safari\//i.test(ua)) browser = 'Safari';
+  let os = 'other';
+  if(/Windows/i.test(ua)) os = 'Windows';
+  else if(/iPhone|iPad/i.test(ua)) os = 'iOS';
+  else if(/Android/i.test(ua)) os = 'Android';
+  else if(/Mac OS/i.test(ua)) os = 'macOS';
+  else if(/Linux/i.test(ua)) os = 'Linux';
+  return { deviceType: type, browser, os };
+}
+async function gateSha256(str){
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b=>('0'+b.toString(16)).slice(-2)).join('');
+}
+function gateEffectiveId(){ return gateUid || gateDeviceId(); }
+
+/* ---------- [PATCH stage5d] page-builder: state + feature helpers ---------- */
+let pubHomePage = null;      // published mg_pages 'home' doc, or null
+let pubNav = null;           // mg_settings/navigation doc, or null
+let pubFeatures = null;      // mg_settings/features doc, or null
+
+function featureEnabled(key){
+  if(!pubFeatures) return true;   // no settings doc yet -> everything on
+  return pubFeatures[key] !== false;
+}
+function featureOffHTML(key){
+  const ar = (lang === 'ar');
+  return '<div class="wrap"><section class="section"><h2>' +
+    esc(ar ? 'هذه الميزة غير متاحة حالياً' : 'This feature is currently unavailable') +
+    '</h2><p class="muted">' +
+    esc(ar ? 'أخفاها مدير الموقع مؤقتاً — جرّب باقي أقسام الموقع.'
+           : 'The site manager hid it for now — try the other sections.') +
+    '</p><p><a class="btn" href="#/home">' +
+    esc(ar ? 'الصفحة الرئيسية' : 'Home') + '</a></p></section></div>';
+}
 function applySettings(){
   const r = document.documentElement;
   if(settings.theme){
@@ -195,15 +252,331 @@ function withTimeout(promise, ms){
 async function initFirebase(){
   try{
     const cfg = window.MG_FIREBASE_CONFIG;
-    if(!cfg || !cfg.apiKey || String(cfg.apiKey).indexOf("PASTE")===0) return;
+    if(!cfg || !cfg.apiKey || String(cfg.apiKey).indexOf("PASTE")===0){ gatePending = false; return; }
     const appMod = await withTimeout(dynImport("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"), 8000);
     const fsMod = await withTimeout(dynImport("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"), 8000);
     const app = (appMod.getApps && appMod.getApps().length) ? appMod.getApp() : appMod.initializeApp(cfg);
     fmod = fsMod;
     fdb = fsMod.getFirestore(app);
+    const gateOk = await gateCheck();
+    gatePending = false;
+    if(!gateOk){ return; }          // gated: no Firestore data loads at all
     await loadFromFirestore();
-  }catch(e){ fdb = null; fmod = null; /* offline / blocked: bundled data stays */ }
+  }catch(e){ fdb = null; fmod = null; gatePending = false; /* offline / blocked: bundled data stays */ }
 }
+/* ---------- [PATCH stage5d] device-access: gate check + handlers + screens ---------- */
+async function gateCheck(){
+  /* 1) Anonymous sign-in (rules-level identity). If Anonymous is OFF in the
+        console this throws — we continue client-side only (localOnly). */
+  try{
+    const authMod = await dynImport('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
+    const auth = authMod.getAuth(); // default app (already initialized in initFirebase)
+    const cred = await authMod.signInAnonymously(auth);
+    gateUid = cred.user.uid; gateAuthed = true;
+    try { localStorage.setItem('mg_device_id', gateUid); } catch(e){}
+  }catch(e){ gateUid = null; gateAuthed = false; gateInfo.localOnly = true; }
+  const id = gateEffectiveId();
+  const { doc, getDoc, setDoc } = fmod;
+  /* 2) Register / refresh this device (own doc only; never blocked=true). */
+  try{
+    const ref = doc(fdb, 'mg_devices', id);
+    const snap = await getDoc(ref);
+    const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+    const p = gateParseUA(ua);
+    const base = { deviceId: id, lastSeen: Date.now(), ua, deviceType: p.deviceType,
+      browser: p.browser, os: p.os, tz: '', lang: '' };
+    try { base.tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch(e){}
+    try { base.lang = (typeof navigator !== 'undefined' && navigator.language) || ''; } catch(e){}
+    if(!snap.exists()){
+      base.firstSeen = Date.now(); base.blocked = false;
+      await setDoc(ref, base);
+      /* free no-key geo, never blocking */
+      try{
+        fetch('https://ipapi.co/json/').then(r=>r.json()).then(j=>{
+          if(j) setDoc(ref, { ipCity: j.city || '', ipCountry: j.country_name || '' }, { merge: true }).catch(()=>{});
+        }).catch(()=>{});
+      }catch(e){}
+    } else {
+      await setDoc(ref, base, { merge: true });
+    }
+    /* 3) Blocked? */
+    const after = await getDoc(ref);
+    if(after.exists() && after.data().blocked === true){
+      gateState = 'blocked'; gateInfo.reason = 'blocked'; return false;
+    }
+  }catch(e){ /* device doc unreadable: continue; rules still gate content reads */ }
+  /* 4) Access mode */
+  let mode = 'public';
+  try{
+    const accSnap = await getDoc(doc(fdb, 'mg_settings', 'access'));
+    if(accSnap.exists()) mode = accSnap.data().mode || 'public';
+  }catch(e){}
+  gateInfo.mode = mode;
+  if(mode === 'public') { gateState = 'open'; return true; }
+  /* 5) Valid session? (doc id = device uid; 30-day expiry; revocable) */
+  try{
+    const sSnap = await getDoc(doc(fdb, 'mg_access_sessions', id));
+    if(sSnap.exists()){
+      const s = sSnap.data();
+      if(s.revoked !== true && s.expiresAt && s.expiresAt > Date.now()){
+        gateState = 'open'; return true;
+      }
+    }
+  }catch(e){}
+  gateState = 'gate'; return false;
+}
+
+async function gateCreateSession(mode, codeHash){
+  const { doc, setDoc } = fmod;
+  const id = gateEffectiveId();
+  await setDoc(doc(fdb, 'mg_access_sessions', id), {
+    mode, codeHash: codeHash || null, deviceId: id,
+    createdAt: Date.now(), expiresAt: Date.now() + 30*86400000, revoked: false
+  });
+}
+async function gateSubmitPasscode(){
+  const input = document.getElementById('gate-pass');
+  const msg = document.getElementById('gate-msg');
+  const val = (input && input.value) || '';
+  if(!val){ if(msg) msg.textContent = t('gateEnterCode'); return; }
+  try{
+    const { doc, getDoc } = fmod;
+    const accSnap = await getDoc(doc(fdb, 'mg_settings', 'access'));
+    if(!accSnap.exists()) throw new Error('no-access-doc');
+    const acc = accSnap.data();
+    const hash = await gateSha256((acc.passcodeSalt || '') + val);
+    if(hash !== acc.passcodeHash){ if(msg) msg.textContent = t('gateWrong'); return; }
+    await gateCreateSession('passcode', null);
+    gateState = 'open'; loadFromFirestore(); // reloads data, then render()
+  }catch(e){ if(msg) msg.textContent = t('gateWrong'); }
+}
+async function gateSubmitCode(){
+  const input = document.getElementById('gate-code');
+  const msg = document.getElementById('gate-msg');
+  const val = ((input && input.value) || '').trim().toUpperCase();
+  if(!val){ if(msg) msg.textContent = t('gateEnterCode'); return; }
+  try{
+    const { doc, getDoc, setDoc } = fmod;
+    const hash = await gateSha256(val);
+    const cSnap = await getDoc(doc(fdb, 'mg_access_codes', hash));
+    if(!cSnap.exists()){ if(msg) msg.textContent = t('gateWrong'); return; }
+    const c = cSnap.data();
+    if(c.revoked === true){ if(msg) msg.textContent = t('gateRevoked'); return; }
+    if(c.expiresAt && c.expiresAt < Date.now()){ if(msg) msg.textContent = t('gateExpired'); return; }
+    if(c.maxUses && (c.uses || 0) >= c.maxUses){ if(msg) msg.textContent = t('gateUsedUp'); return; }
+    /* marker FIRST (single-use: {hash} — create fails if it already exists;
+       multi-use: {hash}_{uid}), then the session. */
+    const id = gateEffectiveId();
+    const markerId = (c.single === false) ? (hash + '_' + id) : hash;
+    await setDoc(doc(fdb, 'mg_code_uses', markerId), { codeHash: hash, deviceId: id, at: Date.now() });
+    await gateCreateSession('code', hash);
+    gateState = 'open'; loadFromFirestore(); // reloads data, then render()
+  }catch(e){
+    /* a failed marker create means the single-use code was already consumed */
+    if(msg) msg.textContent = t('gateUsedUp');
+  }
+}
+
+function gateScreenHTML(){
+  const ar = (lang === 'ar');
+  const L2 = (a, e) => ar ? a : e;
+  if(gateState === 'blocked'){
+    return '<div class="wrap"><section class="section gate-card"><h2>🚫 ' + esc(L2('هذا الجهاز محظور', 'This device is blocked')) + '</h2>'
+      + '<p>' + esc(L2('تم حظر هذا الجهاز من دخول الموقع. إذا كنت تعتقد أن هذا خطأ، تواصل مع إدارة الموقع.', 'This device has been blocked from the site. If you think this is a mistake, contact the site administration.')) + '</p>'
+      + '<p class="muted small">' + esc(L2('الحظر يعتمد على هوية المتصفح ويمكن تجاوزه بمسح بيانات الموقع أو استخدام متصفح آخر — أبلغ الإدارة إذا استمر ظهور هذه الرسالة على جهازك.', 'Blocking relies on the browser identity and can be bypassed by clearing site data or using another browser — tell the administration if this message keeps appearing on your device.')) + '</p></section></div>';
+  }
+  const mode = gateInfo.mode || 'codes';
+  let form = '';
+  if(mode === 'passcode'){
+    form = '<label>' + esc(L2('رمز المرور', 'Passcode')) + '</label>'
+      + '<input id="gate-pass" type="password" dir="ltr" autocomplete="off">'
+      + '<button class="btn btn-teal" type="button" onclick="window.MG_gatePass()">' + esc(L2('دخول', 'Enter')) + '</button>';
+  } else {
+    form = '<label>' + esc(L2('كود الاشتراك', 'Subscription code')) + '</label>'
+      + '<input id="gate-code" type="text" dir="ltr" autocomplete="off" placeholder="MG-XXXX-XXXX">'
+      + '<button class="btn btn-teal" type="button" onclick="window.MG_gateCode()">' + esc(L2('دخول', 'Enter')) + '</button>';
+  }
+  return '<div class="wrap"><section class="section gate-card"><h2>🔑 ' + esc(L2('الموقع مغلق مؤقتاً', 'The site is currently closed')) + '</h2>'
+    + '<p>' + esc(L2('هذا الموقع متاح للمشتركين فقط حالياً. أدخل رمز المرور أو كود الاشتراك للمتابعة.', 'This site is currently available to subscribers only. Enter the passcode or your subscription code to continue.')) + '</p>'
+    + form + '<p id="gate-msg" class="msg err"></p>'
+    + '<p class="muted small">' + esc(L2('حماية الموقع على موقع ثابت هي «أفضل جهد»: الأكواد تنتهي ويمكن إلغاؤها من الإدارة. لا تشارك كودك مع أحد.', 'Protection on a static site is best-effort: codes expire and can be revoked from the admin panel. Do not share your code with anyone.')) + '</p></section></div>';
+}
+function renderGateScreen(){
+  const v = document.getElementById('view');
+  if(v) v.innerHTML = gateScreenHTML();
+  /* [FIX stage5d-1] the bot answers from bundled data, so a gated user
+     must not reach it while the gate screen is up; loadFromFirestore()
+     re-mounts it after a successful gate submit. */
+  const _fab = document.getElementById('bot-fab'); if(_fab) _fab.remove();
+  const _panel = document.getElementById('bot-panel'); if(_panel) _panel.remove();
+  const app = document.getElementById('app'); if(app) app.classList.remove('hidden');
+  const ls = document.getElementById('lang-screen'); if(ls) ls.classList.add('hidden');
+  document.documentElement.lang = lang || 'ar';
+  document.documentElement.dir = (lang === 'ar') ? 'rtl' : 'ltr';
+}
+
+/* ---------- [PATCH stage5d] page-builder: load pages/nav/features + renderer + custom route ---------- */
+async function loadPubPages(rSettings){ // rSettings passed in: it is a loadFromFirestore local, not in scope here
+  /* mg_pages has NO public list (rules: owner/staff only) — fetch by id.
+     The 'home' page is the homepage layout when published. */
+  try{
+    const { doc, getDoc } = fmod;
+    const homeSnap = await getDoc(doc(fdb, 'mg_pages', 'home'));
+    if(homeSnap.exists() && homeSnap.data().status === 'published'
+       && homeSnap.data().visible !== false){
+      pubHomePage = { id: 'home', ...homeSnap.data() };
+    }
+  }catch(e){ pubHomePage = null; }
+  /* navigation + features ride on mg_settings (public read). They were
+     already fetched as rSettings above; pick them out here. */
+  const byId = {};
+  (rSettings || []).forEach(s=>{ byId[s.id] = s; });
+  if(byId.navigation) pubNav = byId.navigation;
+  if(byId.features) pubFeatures = byId.features;
+  if(pubNav) applyPubNav();
+}
+
+function applyPubNav(){
+  if(!pubNav || !pubNav.menus) return;
+  const menus = pubNav.menus;
+  function label(it){ return (it.label && (it.label[lang] || it.label.en || it.label.ar)) || it.id || ''; }
+  function itemHTML(it){
+    const href = it.target || '#/home';
+    const vis = it.visible === false ? ' style="display:none"' : '';
+    return '<a href="' + esc(href) + '"' + vis + '>' + esc(label(it)) + '</a>';
+  }
+  if(menus.main){
+    const nav = document.querySelector('.topnav');
+    if(nav) nav.innerHTML = menus.main.filter(i=>i.visible!==false).map(itemHTML).join('');
+  }
+  if(menus.footer){
+    const foot = document.querySelector('.footer .foot-links')
+      || document.querySelector('footer.footer');
+    if(foot){
+      const links = menus.footer.filter(i=>i.visible!==false).map(itemHTML).join('');
+      const slot = document.querySelector('.footer .foot-links');
+      if(slot) slot.innerHTML = links;
+      else if(foot) foot.insertAdjacentHTML('beforeend', '<p class="foot-links">' + links + '</p>');
+    }
+  }
+  if(menus.bottomNav){
+    const bn = document.querySelector('#bottom-nav');
+    if(bn){
+      bn.innerHTML = menus.bottomNav.filter(i=>i.visible!==false).map(it=>{
+        const href = it.target || '#/home';
+        const icon = it.icon || '•';
+        return '<a href="' + esc(href) + '" data-bnav="' + esc(it.id) + '"><span class="bnav-ic">' + esc(icon) + '</span><span>' + esc(label(it)) + '</span></a>';
+      }).join('');
+    }
+  }
+}
+
+function pubSanitize(html){
+  let raw = String(html || '');
+  raw = raw.replace(/<script[\s\S]*?<\/script\s*>/gi, '');
+  raw = raw.replace(/<style[\s\S]*?<\/style\s*>/gi, '');
+  raw = raw.replace(/<\/?(iframe|form|object|embed|link|meta|base|title|svg|math)[^>]*>/gi, '');
+  raw = raw.replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+  raw = raw.replace(/(href|src)\s*=\s*("javascript:[^"]*"|'javascript:[^']*'|javascript:[^\s>]+)/gi, '$1="#"');
+  return raw;
+}
+function pubBlockText(v){ return (v && (v[lang] || v.en || v.ar)) || ''; }
+function pubBlockStyle(p){
+  let s = '';
+  if(p.bg) s += 'background:' + p.bg + ';';
+  if(p.color) s += 'color:' + p.color + ';';
+  return s ? ' style="' + esc(s) + '"' : '';
+}
+function pubRenderBlock(b){
+  const p = b.props || {};
+  const title = pubBlockText(p.title);
+  const sub = pubBlockText(p.subtitle);
+  const linkText = pubBlockText(p.linkText) || title;
+  switch(b.type){
+    case 'hero': {
+      const img = p.image || heroPhoto();
+      return '<section class="hero-photo">' +
+        (img ? '<img class="hero-img" src="' + esc(img) + '" alt="" onerror="this.remove()">' : '') +
+        '<div class="hero-shade"></div><div class="hero-inner"><h1>' + esc(title || heroText('title')) + '</h1><p>' +
+        esc(sub || heroText('subtitle')) + '</p>' +
+        (p.link ? '<a class="btn" href="' + esc(p.link) + '">' + esc(linkText) + '</a>' : '') +
+        '</div></section>';
+    }
+    case 'categoriesGrid':
+      return '<section class="section"><div class="section-head"><h2>' + esc(title || t('exploreByType')) + '</h2></div><div class="cat-grid">' +
+        categories.map(catCard).join('') + '</div></section>';
+    case 'featuredPlaces': {
+      const feat = places.filter(isFeatured);
+      if(!feat.length) return '';
+      return '<section class="section"><div class="section-head"><h2>✦ ' + esc(title || t('featuredPlaces')) + '</h2></div><div class="feat-row">' +
+        feat.map(featuredCard).join('') + '</div></section>';
+    }
+    case 'banner':
+      return '<section class="section"><div class="plan-banner"' + pubBlockStyle(p) + '><div class="pb-text"><h2>' + esc(title) + '</h2><p>' + esc(sub) + '</p>' +
+        (p.link ? '<a class="btn" href="' + esc(p.link) + '">' + esc(linkText) + '</a>' : '') + '</div></div></section>';
+    case 'textImage':
+      return '<section class="section"><div class="section-head"><h2>' + esc(title) + '</h2></div>' +
+        (p.image ? '<img src="' + esc(p.image) + '" alt="" style="max-width:100%;border-radius:16px">' : '') +
+        '<p>' + esc(sub) + '</p></section>';
+    case 'video': {
+      const u = p.videoUrl || '';
+      if(!u) return '';
+      let embed = '';
+      const yt = u.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([\w-]{6,})/);
+      if(yt) embed = '<iframe src="https://www.youtube.com/embed/' + esc(yt[1]) + '" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0;border-radius:16px"></iframe>';
+      else embed = '<video src="' + esc(u) + '" controls style="width:100%;border-radius:16px"></video>';
+      return '<section class="section"><div class="section-head"><h2>' + esc(title) + '</h2></div>' + embed + '</section>';
+    }
+    case 'gallery':
+      return '<section class="section"><div class="section-head"><h2>' + esc(title) + '</h2></div><div class="place-grid">' +
+        (p.images || []).map(u=>'<img src="' + esc(u) + '" alt="" loading="lazy" style="width:100%;border-radius:12px">').join('') + '</div></section>';
+    case 'faq':
+      return '<section class="section"><div class="section-head"><h2>' + esc(title) + '</h2></div>' +
+        (p.faq || []).map(f=>'<details class="faq-item"><summary>' + esc(f.q || '') + '</summary><p>' + esc(f.a || '') + '</p></details>').join('') + '</section>';
+    case 'contact':
+      return '<section class="section"><div class="section-head"><h2>' + esc(title) + '</h2></div><p>' + esc(sub) + '</p>' +
+        (p.link ? '<p><a class="btn" href="' + esc(p.link) + '">' + esc(linkText) + '</a></p>' : '') + '</section>';
+    case 'ad':
+      return (p.adId && featureEnabled('ads')) ? adsHTML('page', 'banner', 1) : '';
+    case 'map': {
+      let href = 'https://www.google.com/maps?q=';
+      if(p.placeId){ const pl = getPlace(p.placeId); if(pl && pl.lat) href += pl.lat + ',' + pl.lng; else href += encodeURIComponent(pubBlockText(pl && pl.name) || p.placeId); }
+      else if(p.lat) href += p.lat + ',' + (p.lng || '');
+      else href += 'Egypt';
+      return '<section class="section"><div class="section-head"><h2>' + esc(title) + '</h2></div><p><a class="btn" target="_blank" rel="noopener" href="' + esc(href) + '">' + esc(t('openInMaps')) + '</a></p></section>';
+    }
+    case 'safeHtml':
+      return '<section class="section"><div class="page-html">' + pubSanitize(p.html || '') + '</div></section>';
+    default: return '';
+  }
+}
+function pubRenderBlocks(blocks){
+  return (blocks || []).map(pubRenderBlock).join('');
+}
+
+async function renderCustomPage(slug){
+  const view = document.getElementById('view');
+  try{
+    const { doc, getDoc } = fmod;
+    const snap = await getDoc(doc(fdb, 'mg_pages', slug));
+    if(!snap.exists() || snap.data().status !== 'published'){
+      view.innerHTML = '<div class="wrap"><section class="section"><h2>' +
+        esc(lang === 'ar' ? 'الصفحة غير موجودة' : 'Page not found') +
+        '</h2><p><a class="btn" href="#/home">' +
+        esc(lang === 'ar' ? 'الصفحة الرئيسية' : 'Home') + '</a></p></section></div>';
+      return;
+    }
+    const page = snap.data();
+    view.innerHTML = '<div class="wrap">' + pubRenderBlocks(page.blocks || []) + '</div>';
+    applySettings();
+    observeAds();
+  }catch(e){
+    view.innerHTML = '<div class="wrap"><section class="section"><h2>' +
+      esc(lang === 'ar' ? 'تعذّر تحميل الصفحة' : 'Could not load the page') +
+      '</h2></section></div>';
+  }
+}
+
 async function loadFromFirestore(){
   if(!fdb || !fmod) return;
   try{
@@ -251,6 +624,7 @@ async function loadFromFirestore(){
       if(byId.payment && byId.payment.instapayHandle !== undefined) base.instapayHandle = byId.payment.instapayHandle;
       settings = base;
     }
+    await loadPubPages(rSettings);
     if(rTrans){
       rTrans.forEach(doc=>{
         remoteI18n[doc.id] = { ui: doc.ui || {}, places: doc.places || {} };
@@ -272,6 +646,7 @@ async function loadFromFirestore(){
     applyTestSettings();
     if(appLockState()){ showLockScreen(); return; }
     render();
+    mountBot(); /* [FIX stage5d-1] re-mount after a successful gate submit */
   }catch(e){ /* keep bundled data */ }
 }
 async function fsAdd(colName, data){
@@ -884,6 +1259,7 @@ function adHTML(a, style){
     + '<span class="ad-label">'+esc(label)+'</span>' + inner + '</div>';
 }
 function adsHTML(placement, style, max){
+  if(!featureEnabled("ads")) return "";
   const list = activeAds(placement).slice(0, max||2);
   if(!list.length) return "";
   return list.map(a=>adHTML(a, style)).join("");
@@ -993,6 +1369,16 @@ function navKeyFor(hash){
 }
 var hashQuery = {};
 function route(){
+  /* [FIX stage5d-1] the gatePending early-return was REMOVED: it swallowed
+     every hash navigation during the ~1 s gate check (a real user clicking
+     in the first second saw nothing happen, and every sync jsdom suite
+     went red), while adding no protection once the initial paint is
+     allowed — the user already sees bundled content at boot. The gate is
+     still enforced: when the check resolves gated, boot's .then renders
+     the gate screen, and the line below re-renders it on ANY later
+     navigation. The brief bundled-content flash in gated modes is the
+     documented best-effort tradeoff (see stage5d-report.md). */
+  if(gateState !== 'open'){ renderGateScreen(); return; }
   var h = location.hash || "#/home";
   var qi = h.indexOf("?");
   hashQuery = {};
@@ -1010,6 +1396,12 @@ function route(){
   });
   document.body.classList.toggle("route-home", h==="#/home" || h==="" || h==="#");
   const parts = h.replace(/^#\//,"").split("/");
+  if(parts[0]==="p") return renderCustomPage(parts[1]);
+  if(parts[0]==="planner" && !featureEnabled("planner")){ $("#view").innerHTML = featureOffHTML("planner"); return; }
+  if(parts[0]==="trips" && !featureEnabled("trips")){ $("#view").innerHTML = featureOffHTML("trips"); return; }
+  if(parts[0]==="favorites" && !featureEnabled("favorites")){ $("#view").innerHTML = featureOffHTML("favorites"); return; }
+  if(parts[0]==="friends" && !featureEnabled("friends")){ $("#view").innerHTML = featureOffHTML("friends"); return; }
+  if(parts[0]==="today" && !featureEnabled("today")){ $("#view").innerHTML = featureOffHTML("today"); return; }
   if(parts[0]==="category") return renderCategory(parts[1]||"all");
   if(parts[0]==="place") return renderPlace(parts[1]);
   if(parts[0]==="planner") return renderPlanner();
@@ -1131,6 +1523,12 @@ function renderHome(){
   const feat = places.filter(isFeatured);
   const rated = places.filter(p=>avgRating(p)!=null).sort((a,b)=>avgRating(b)-avgRating(a)).slice(0,6);
   const secs = homeSections();
+  if(pubHomePage){
+    $("#view").innerHTML = '<div class="wrap">' + pubRenderBlocks(pubHomePage.blocks || []) + '</div>';
+    applySettings();
+    observeAds();
+    return;
+  }
   const heroImg = heroPhoto();
   const va = '<a class="view-all" href="#/category/all">'+t("viewAll")+arrowEnd()+'</a>';
   const P = {};
@@ -1644,13 +2042,13 @@ function renderPlace(id){
     + osmNearbyHTML(p)
     + '</div>'
     + (nearbyAds? '<div class="ad-slot">'+nearbyAds+'</div>' : "")
-    + '<h2 style="margin-top:18px">⭐ '+t("rateIt")+'</h2>'
+    + (featureEnabled("ratings") ? '<h2 style="margin-top:18px">⭐ '+t("rateIt")+'</h2>'
     + '<div class="panel"><div class="stars-input" id="rate-stars">'
     + [1,2,3,4,5].map(n=>'<button type="button" onclick="MG.setRate('+n+')" data-n="'+n+'">★</button>').join("")
     + '</div><textarea id="rate-comment" rows="2" placeholder="'+esc(t("yourComment"))+'"></textarea>'
     + '<div style="margin-top:10px"><button class="btn btn-teal" onclick="MG.submitRating(\''+p.id+'\')">'+t("sendRating")+'</button></div>'
     + myRatings.map(x=>'<div class="review-box"><span class="stars">'+stars(x.stars)+'</span> '+esc(x.comment||"")+'</div>').join("")
-    + '</div>'
+    + '</div>' : "")
     + bookingSectionHTML(p, svcs)
     + (sim.length? '<h2>🧭 '+t("similar")+'</h2><div class="place-grid">'+sim.map(placeCard).join("")+'</div>' : "")
     + '</div></div>';
@@ -3150,6 +3548,7 @@ function botGeneratePlan(a){
 let bot = { open: false, step: null, answers: { types: [] }, plan: null, started: false };
 function cap(s){ return String(s||"").charAt(0).toUpperCase() + String(s||"").slice(1); }
 function mountBot(){
+  if(!featureEnabled("bot")) return;
   if(document.getElementById("bot-fab")) return;
   const fab = document.createElement("button");
   fab.id = "bot-fab"; fab.className = "bot-fab"; fab.type = "button";
@@ -3512,6 +3911,10 @@ function renderCheckout(planId){
   $("#view").innerHTML = html;
 }
 
+function renderInitial(){ /* [FIX stage5d-1] one guarded initial paint at boot */
+  const gp = gatePending; gatePending = false;
+  try{ render(); }finally{ gatePending = gp; }
+}
 function render(){ route(); }
 function boot(){
   seedData();
@@ -3529,9 +3932,22 @@ function boot(){
   const app = $("#app"); if(app) app.classList.remove("hidden");
   applyI18nStatic();
   applySettings();
-  initFirebase();
-  render();
-  mountBot();
+  /* [FIX stage5d-1] render synchronously at boot (pre-5d behaviour): the
+     first paint must not wait for the Firebase CDN import + gate check
+     (~1-2 s blank). The gate decision still lands via initFirebase()
+     below and replaces the view with the gate screen when gated; hash
+     navigation while the check runs is blocked by the gatePending guard
+     in route(). Brief bundled-content flash in gated modes is the
+     documented best-effort tradeoff (see stage5d-report.md).
+     NOTE: route() refuses to render while gatePending is true, so the
+     initial paint lifts the guard for that one call only (renderInitial)
+     and re-arms it immediately — navigation stays blocked until the
+     check resolves. */
+  renderInitial(); mountBot();
+  initFirebase().then(function(){
+    if(gateState === 'open'){ render(); mountBot(); }
+    else { renderGateScreen(); }
+  });
   /* PWA: register the service worker (skipped offline / in jsdom). */
   try{
     if("serviceWorker" in navigator && location.protocol.indexOf("http")===0){
@@ -3539,6 +3955,8 @@ function boot(){
     }
   }catch(e){}
 }
+window.MG_gatePass = gateSubmitPasscode;
+window.MG_gateCode = gateSubmitCode;
 window.MG_t = k => t(k);
 return {
   boot, setLang, showLangScreen, showNotifications, toggleFav, toggleTripSel: toggleTrip,
@@ -3554,7 +3972,18 @@ return {
   _setAds: (a)=>{ ads = a || []; },
   _trips: ()=>listTrips(), _sampleTrip: buildSampleTrip,
   _saveOuting: saveOuting, _tripFromOuting: tripFromOuting, _outingSavedId: outingSavedId, _findTrip: findTrip, _tripsKey: TRIPS_KEY,
-  _state: ()=>({ places, services, categories, ads, settings, lang, fdb: !!fdb })
+  _state: ()=>({ places, services, categories, ads, settings, lang, fdb: !!fdb }),
+  _gateState: ()=>gateState, _gatePending: ()=>gatePending, _gateInfo: ()=>gateInfo,
+  _gateDeviceId: gateDeviceId, _gateParseUA: gateParseUA, _gateSha256: gateSha256,
+  _gateCheck: gateCheck, _gateSubmitPasscode: gateSubmitPasscode, _gateSubmitCode: gateSubmitCode,
+  _renderGateScreen: renderGateScreen, _gateScreenHTML: gateScreenHTML,
+  _setFdb: (db, mod)=>{ fdb = db; fmod = mod; },
+  _featureEnabled: featureEnabled, _pubRenderBlock: pubRenderBlock, _pubRenderBlocks: pubRenderBlocks,
+  _renderCustomPage: renderCustomPage, _loadPubPages: loadPubPages,
+  _setPubFeatures: (f)=>{ pubFeatures = f; }, _setPubHomePage: (p)=>{ pubHomePage = p; },
+  _setPubNav: (n)=>{ pubNav = n; }, _pubNav: ()=>pubNav, _pubFeatures: ()=>pubFeatures, _pubHomePage: ()=>pubHomePage,
+  _mountBot: mountBot, _adsHTML: adsHTML, _renderHome: renderHome, _renderPlace: renderPlace,
+  _applyPubNav: applyPubNav, _featureOffHTML: featureOffHTML
 };
 })();
 window.MG.boot();

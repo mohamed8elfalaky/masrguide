@@ -987,8 +987,15 @@ function navKeyFor(hash){
   if(hash.indexOf("#/services")===0) return "services";
   return "";
 }
+var hashQuery = {};
 function route(){
-  const h = location.hash || "#/home";
+  var h = location.hash || "#/home";
+  var qi = h.indexOf("?");
+  hashQuery = {};
+  if(qi>=0){
+    try{ new URLSearchParams(h.slice(qi+1)).forEach(function(v,k){ hashQuery[k]=v; }); }catch(e){ hashQuery = {}; }
+    h = h.slice(0, qi);
+  }
   document.querySelectorAll(".topnav a").forEach(a=>{
     const href = a.getAttribute("href")||"";
     a.classList.toggle("active", href.indexOf("#/")===0 && (h.indexOf(href)===0 || (h==="#/home"&&href==="#/home")));
@@ -1012,7 +1019,7 @@ function route(){
   if(parts[0]==="checkout") return renderCheckout(parts[1]);
   if(parts[0]==="services") return renderServices();
   if(parts[0]==="today") return renderToday();
-  if(parts[0]==="friends") return renderFriends();
+  if(parts[0]==="friends"){ friendsFromQuery(hashQuery); return renderFriends(); }
   return renderHome();
 }
 window.addEventListener("hashchange", route);
@@ -2094,7 +2101,9 @@ function friendsResultsHTML(){
     html += res.picks.map(function(v,i){ return friendsCardHTML(v, res.ans, "#"+(i+1)); }).join("");
     if(res.alt) html += '<h3 style="margin-top:18px">🔀 '+esc(t("tdAlt"))+'</h3>' + friendsCardHTML(res.alt, res.ans, "↪");
   }
-  html += '<div style="margin-top:16px"><button class="btn btn-ghost" type="button" onclick="MG.friendsRestart()">↺ '+esc(t("tdRestart"))+'</button></div></section></div>';
+  var actions = '<button class="btn btn-ghost" type="button" onclick="MG.friendsRestart()">↺ '+esc(t("tdRestart"))+'</button>';
+  if(res.picks.length) actions = '<button class="btn" type="button" onclick="MG.friendsShare()">🔗 '+esc(t("shShare"))+'</button> ' + actions;
+  html += '<div style="margin-top:16px">'+actions+'</div><p id="sh-msg" class="muted small" aria-live="polite"></p></section></div>';
   return html;
 }
 function renderFriends(){
@@ -2136,6 +2145,94 @@ function friendsBack(){ if(friendsAns.step>0){ friendsAns.step--; renderFriends(
 function friendsRestart(){
   friendsAns = {step:0, group:"2", groupN:2, groupRange:false, budgetCap:Infinity, interests:[], gov:"", timeH:12};
   renderFriends();
+}
+
+/* ---------- friends outing: shareable link (sh*) ----------
+   URL format: #/friends?g=<group>&b=<budget|any>&i=<cat,cat>&gov=<ar name>&t=<hours>
+   g: "2"|"35"|"610"|"10"; b: 0|500|1500|5000|"any"; i: comma-separated
+   category ids (validated against categories); gov: Arabic governorate
+   name (URL-encoded); t: 2|5|12. friendsFromQuery() decodes a shared link
+   into friendsAns (step 3 = results) — called from route() only, so the
+   interactive question flow is never disturbed. friendsShare() tries
+   navigator.share first, then clipboard copy, then a legacy execCommand
+   copy, then shows the link for manual copy. Nothing is invented: the
+   shared text reuses the same prices/durations the cards show. */
+function friendsFromQuery(q){
+  q = q || {};
+  var has = ("g" in q) || ("b" in q) || ("i" in q) || ("gov" in q) || ("t" in q);
+  if(!has) return false;
+  var groups = {"2":2, "35":4, "610":8, "10":12};
+  if(q.g && groups[q.g]!=null){
+    friendsAns.group = q.g; friendsAns.groupN = groups[q.g]; friendsAns.groupRange = (q.g!=="2");
+  }
+  if(q.b!=null && q.b!==""){
+    friendsAns.budgetCap = (q.b==="any") ? Infinity : (+q.b);
+    if(!(friendsAns.budgetCap===Infinity || [0,500,1500,5000].indexOf(friendsAns.budgetCap)>=0)) friendsAns.budgetCap = Infinity;
+  }
+  if(q.i!=null && q.i!==""){
+    var known = categories.map(function(c){ return c.id; });
+    friendsAns.interests = q.i.split(",").map(function(s){ return s.trim(); }).filter(function(id){ return known.indexOf(id)>=0; });
+  }
+  if(q.gov!=null && q.gov!=="") friendsAns.gov = q.gov;
+  if(q.t!=null && ["2","5","12"].indexOf(q.t)>=0) friendsAns.timeH = +q.t;
+  friendsAns.step = 3;
+  return true;
+}
+function friendsShareURL(){
+  var p = new URLSearchParams();
+  p.set("g", friendsAns.group);
+  p.set("b", friendsAns.budgetCap===Infinity ? "any" : String(friendsAns.budgetCap));
+  if(friendsAns.interests.length) p.set("i", friendsAns.interests.join(","));
+  if(friendsAns.gov) p.set("gov", friendsAns.gov);
+  p.set("t", String(friendsAns.timeH));
+  return location.href.split("#")[0] + "#/friends?" + p.toString();
+}
+function friendsShareText(res){
+  var a = res.ans, lines = [t("shIntro")];
+  res.picks.forEach(function(v,i){
+    var cost;
+    if(v.price==null) cost = t("tdCostUnknown");
+    else if(v.price===0) cost = t("free");
+    else cost = fmt(v.price)+" "+t("egp")+" "+t("foPerPerson")+" • "+t("tdTotal")+": "+(a.groupRange?"≈ ":"")+fmt(v.price*a.groupN)+" "+t("egp");
+    lines.push((i+1)+". "+placeText(v.place,"name")+" — "+cost+(v.duration ? " • "+v.duration : " • "+t("tdDurationUnknown")));
+  });
+  return lines.join("\n");
+}
+function friendsShare(){
+  var res = friendsGenerate(friendsAns);
+  if(!res.picks.length) return Promise.resolve(false);
+  var url = friendsShareURL(), text = friendsShareText(res);
+  var msg = document.getElementById("sh-msg");
+  function showCopied(){ if(msg) msg.textContent = t("shCopied"); toast(t("shCopied")); }
+  function showManual(){ if(msg) msg.textContent = t("shCopyManual")+" "+url; toast(t("shCopyManual")); }
+  function legacyCopy(){
+    try{
+      var ta = document.createElement("textarea");
+      ta.value = url; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      var okc = false;
+      try{ okc = document.execCommand("copy"); }catch(e){ okc = false; }
+      document.body.removeChild(ta);
+      return !!okc;
+    }catch(e){ return false; }
+  }
+  function copyFallback(){
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      return navigator.clipboard.writeText(url).then(function(){ showCopied(); return true; }, function(){
+        if(legacyCopy()){ showCopied(); return true; }
+        showManual(); return false;
+      });
+    }
+    if(legacyCopy()){ showCopied(); return Promise.resolve(true); }
+    showManual(); return Promise.resolve(false);
+  }
+  if(navigator.share){
+    return navigator.share({title:t("shTitle"), text:text, url:url}).then(function(){ return true; }, function(err){
+      if(err && err.name==="AbortError") return false;
+      return copyFallback();
+    });
+  }
+  return copyFallback();
 }
 
 /* ---------- planner (v1 logic + v1.2 delegation fix) ---------- */
@@ -3157,11 +3254,11 @@ return {
   boot, setLang, showLangScreen, showNotifications, toggleFav, toggleTripSel: toggleTrip,
   openCat, searchHome, searchHomeKey, normAr, getSuggestions, setRate, submitRating, bookTicket, submitBookingRequest, setBookingTarget, buildPlan, savePlan, delPlan,
   todayGo, todaySet, todayGov, todayShow, todayBack, todayRestart, todayGenerate,
-  friendsGo, friendsSet, friendsGov, friendsToggleInterest, friendsShow, friendsBack, friendsRestart, friendsGenerate,
+  friendsGo, friendsSet, friendsGov, friendsToggleInterest, friendsShow, friendsBack, friendsRestart, friendsGenerate, friendsShare, friendsShareURL, friendsShareText, friendsFromQuery,
   delTrip, optimizeDay, subscribePlan, submitCheckout, checkoutMethodChanged, toggleAdVideo, botToggle, botStart, botAddToPlanner,
   _bot: ()=>bot, _botConfig: botConfig, _botGenerate: botGeneratePlan, _botPacking: botPackingFor,
   _todayGenerate: todayGenerate, _todayParseHours: todayParseHours, _todayCardHTML: todayCardHTML,
-  _friendsGenerate: friendsGenerate, _friendsCardHTML: friendsCardHTML, _outingConfig: outingConfig, _setOutingOverrides: setOutingOverrides,
+  _friendsGenerate: friendsGenerate, _friendsCardHTML: friendsCardHTML, _friendsShareURL: friendsShareURL, _friendsShareText: friendsShareText, _friendsFromQuery: friendsFromQuery, _outingConfig: outingConfig, _setOutingOverrides: setOutingOverrides,
   _setAds: (a)=>{ ads = a || []; },
   _trips: ()=>listTrips(), _sampleTrip: buildSampleTrip,
   _state: ()=>({ places, services, categories, ads, settings, lang, fdb: !!fdb })

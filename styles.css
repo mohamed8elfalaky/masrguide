@@ -36,6 +36,8 @@ p{margin:0 0 10px}
   .bottom-nav{left:50%;right:auto;transform:translateX(-50%);width:100%;max-width:480px}
   .bot-fab{inset-inline-end:calc(50vw - 240px + 18px)}
   .bot-panel{inset-inline-end:calc(50vw - 240px + 18px)}
+  .plan-fab{inset-inline-start:calc(50vw - 240px + 18px)}
+  .plan-menu{inset-inline-start:calc(50vw - 240px + 18px)}
   .toast{max-width:440px}
 }
 
@@ -352,6 +354,8 @@ table.tickets th{background:var(--brown-2);color:#fff}
   .bottom-nav{left:0;right:0;transform:none;max-width:none}
   .bot-fab{inset-inline-end:24px}
   .bot-panel{inset-inline-end:24px}
+  .plan-fab{inset-inline-start:24px}
+  .plan-menu{inset-inline-start:24px}
   .toast{max-width:600px}
   .hero{min-height:420px}
   .cat-grid{grid-template-columns:repeat(6,1fr)}
@@ -388,6 +392,23 @@ table.tickets th{background:var(--brown-2);color:#fff}
 /* ===== trip-planner bot ===== */
 .bot-fab{position:fixed;inset-inline-end:18px;bottom:calc(var(--nav-h) + 18px);width:56px;height:56px;border-radius:50%;border:0;background:var(--brown);color:#fff;font-size:26px;box-shadow:0 8px 24px rgba(59,35,20,.4);z-index:70;display:flex;align-items:center;justify-content:center}
 .bot-fab:hover{background:var(--brown-2)}
+/* ===== planning menu FAB 'خروجاتي' (Variant B, 2026-11-28) =====
+   Mirrors .bot-fab exactly (56px, var(--brown), white, 26px, same
+   shadow, z-index 70) on the OPPOSITE side (inset-inline-start vs the
+   bot's inset-inline-end), facing it in the SAME bottom row just above
+   the bottom nav. Home route only (body.route-home). At >=960px it
+   drops to bottom:18px like .bot-fab, and the menu sits at bottom:84px. */
+.plan-fab{position:fixed;inset-inline-start:18px;bottom:calc(var(--nav-h) + 18px);width:56px;height:56px;border-radius:50%;border:0;background:var(--brown);color:#fff;font-size:26px;box-shadow:0 8px 24px rgba(59,35,20,.4);z-index:70;display:none;align-items:center;justify-content:center;cursor:pointer}
+body.route-home .plan-fab{display:flex}
+.plan-fab:hover{background:var(--brown-2)}
+.plan-menu{position:fixed;inset-inline-start:18px;bottom:calc(var(--nav-h) + 18px + 56px + 10px);width:min(300px,calc(100vw - 36px));background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 16px 48px rgba(59,35,20,.25);z-index:72;display:none;overflow:hidden}
+body.route-home .plan-menu.open{display:block}
+.plan-menu-title{padding:12px 14px 6px;font-weight:800;color:var(--brown-2);font-size:15px}
+.plan-menu-item{display:flex;align-items:center;gap:10px;width:100%;text-align:start;padding:12px 14px;background:transparent;border:0;border-top:1px solid var(--line);font-size:15px;font-weight:700;color:var(--ink);cursor:pointer}
+.plan-menu-item:hover{background:#f3ecdc}
+.plan-menu-item .pm-ic{font-size:20px}
+.plan-menu-item .pm-arrow{margin-inline-start:auto;color:var(--muted)}
+
 .bot-panel{position:fixed;inset-inline-end:18px;bottom:calc(var(--nav-h) + 84px);width:min(380px,calc(100vw - 28px));max-height:min(600px,calc(100vh - 120px));background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 16px 48px rgba(59,35,20,.25);z-index:70;display:flex;flex-direction:column;overflow:hidden}
 .bot-head{background:var(--brown);color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;font-weight:700}
 .bot-head button{background:transparent;border:0;color:#fff;font-size:16px}
@@ -411,8 +432,8 @@ table.tickets th{background:var(--brown-2);color:#fff}
 .bot-typing span:nth-child(2){animation-delay:.2s}
 .bot-typing span:nth-child(3){animation-delay:.4s}
 @keyframes botblink{0%,100%{opacity:.3}50%{opacity:1}}
-@media (min-width:960px){ .bot-fab{bottom:18px} .bot-panel{bottom:84px} }
-@media print{.bot-fab,.bot-panel{display:none!important}}
+@media (min-width:960px){ .bot-fab{bottom:18px} .bot-panel{bottom:84px} .plan-fab{bottom:18px} .plan-menu{bottom:84px} }
+@media print{.bot-fab,.bot-panel,.plan-fab,.plan-menu{display:none!important}}
 
 /* ---------- app lock screen (owner switch) ---------- */
 #lock-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--sand,#e7dcc2)}

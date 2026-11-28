@@ -121,7 +121,6 @@ const DEFAULT_SETTINGS = {
       { id: "categories", visible: true, order: 1 },
       { id: "featured", visible: true, order: 2 },
       { id: "places", visible: true, order: 3 },
-      { id: "planner", visible: true, order: 4 },
       { id: "ads", visible: true, order: 5 },
       { id: "footer", visible: true, order: 6 }
     ],
@@ -228,6 +227,7 @@ function applySettings(){
     const logoUrl = (settings.theme && settings.theme.logo) || (settings.logo && /^https?:/.test(settings.logo) ? settings.logo : "");
     bm.innerHTML = logoUrl ? '<img src="'+esc(logoUrl)+'" alt="" style="width:44px;height:44px;object-fit:contain">' : LOGO_SVG;
   }
+  planFabSync();
   const fc = $("#foot-coverage");
   if(fc){
     const govCount = new Set(places.map(p=>L(p.gov))).size;
@@ -260,7 +260,6 @@ function homeSections(){
   if(f.categories!==false) out.push("categories");
   if(f.featured!==false) out.push("featured");
   if(f.topRated!==false) out.push("places");
-  out.push("planner");
   return out;
 }
 
@@ -524,6 +523,8 @@ function renderGateScreen(){
      re-mounts it after a successful gate submit. */
   const _fab = document.getElementById('bot-fab'); if(_fab) _fab.remove();
   const _panel = document.getElementById('bot-panel'); if(_panel) _panel.remove();
+  const _pfab = document.getElementById('plan-fab'); if(_pfab) _pfab.remove();
+  const _pmenu = document.getElementById('plan-menu'); if(_pmenu) _pmenu.remove();
   const app = document.getElementById('app'); if(app) app.classList.remove('hidden');
   const ls = document.getElementById('lang-screen'); if(ls) ls.classList.add('hidden');
   document.documentElement.lang = lang || 'ar';
@@ -781,7 +782,7 @@ async function loadFromFirestore(){
     hideLockScreen(); /* cached-locked -> unlocked transition (or a no-op) */
     hideSplash();
     render();
-    mountBot(); /* [FIX stage5d-1] re-mount after a successful gate submit */
+    mountBot(); mountPlanFab(); /* [FIX stage5d-1] re-mount after a successful gate submit */
   }catch(e){ /* keep bundled data */ }
 }
 async function fsAdd(colName, data){
@@ -1458,7 +1459,7 @@ function setLang(l){
   applyI18nStatic();
   applySettings();
   render();
-  mountBot();
+  mountBot(); mountPlanFab();
   if(bot.open) botStart();
 }
 function applyLang(){
@@ -1514,6 +1515,7 @@ function route(){
      navigation. The brief bundled-content flash in gated modes is the
      documented best-effort tradeoff (see stage5d-report.md). */
   if(gateState !== 'open'){ renderGateScreen(); return; }
+  planMenuClose();
   var h = location.hash || "#/home";
   var qi = h.indexOf("?");
   hashQuery = {};
@@ -1700,7 +1702,6 @@ function renderHome(){
   P.places = (rated.length? '<section class="section"><div class="section-head"><h2>🏆 '+t("byRating")+'</h2>'+va+'</div><div class="place-grid">'
     + rated.map(placeCard).join("") + '</div></section>' : "");
   P.topRated = P.places;
-  P.planner = '<section class="section"><div class="plan-banner"><div class="pb-text"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12.5 21 3.5l-6.5 17-4.5-6.5z"/><path d="M21 3.5 10 14"/></svg>'+t("planTripBanner")+'</h2><p>'+t("planTripBannerSub")+'</p><button class="btn" type="button" onclick="location.hash=\'#/planner\'">'+t("startPlanning")+arrowEnd()+'</button></div><div class="pb-art">'+planBannerSVG()+'</div></div></section>';
   const homeAds = adsHTML("home", "banner", 1);
   P.ads = homeAds ? '<div class="ad-slot">'+homeAds+'</div>' : "";
   P.footer = "";
@@ -1717,7 +1718,7 @@ function renderHome(){
   /* hero is full-bleed; the rest lives in the wrap */
   html += '<section class="section"><div class="plan-banner"><div class="pb-text"><h2>🏥 '+t("services")+'</h2><p>'+t("svcIntro")+'</p><button class="btn" type="button" onclick="location.hash=\'#/services\'">'+t("viewAll")+arrowEnd()+'</button></div></div></section>';
   const heroHtml = (secs.indexOf("hero")>=0) ? P.hero : "";
-  const rest = todayBannerHTML() + friendsBannerHTML() + tripsBannerHTML() + html.replace(P.hero, "");
+  const rest = html.replace(P.hero, "");
   $("#view").innerHTML = heroHtml + '<div class="wrap">' + rest + '</div>';
   applySettings();
   observeAds();
@@ -2464,11 +2465,6 @@ function todayCardHTML(v, a, label){
     + '<h4>📍 '+esc(t("tdNearby"))+'</h4>'+todayNearbyHTML(v)
     + '</div></article>';
 }
-function todayBannerHTML(){
-  return '<section class="section"><div class="plan-banner"><div class="pb-text"><h2>🎯 '+esc(outingText("today","bannerTitle","tdTitle"))+'</h2><p>'+esc(outingText("today","bannerSub","tdSub"))+'</p>'
-    + '<button class="btn" type="button" onclick="MG.todayGo()">'+esc(outingText("today","bannerCta","tdStart"))+' '+arrowEnd()+'</button></div>'
-    + '<div class="pb-art" style="font-size:56px;text-align:center">🎯</div></div></section>';
-}
 function todayStepHTML(){
   var s = todayAns.step;
   var stepTag = '<p class="muted small">'+esc(t("tdStep").replace("{n}", String(Math.min(s+1,3))))+'</p>';
@@ -2656,11 +2652,6 @@ function friendsCardHTML(v, a, label){
     + '<div class="place-actions">'+directionsBtn(p)+'<a class="btn btn-teal" href="#/place/'+p.id+'">'+esc(t("details"))+'</a></div>'
     + '<h4>📍 '+esc(t("tdNearby"))+'</h4>'+todayNearbyHTML(v)
     + '</div></article>';
-}
-function friendsBannerHTML(){
-  return '<section class="section"><div class="plan-banner"><div class="pb-text"><h2>👥 '+esc(outingText("friends","bannerTitle","foTitle"))+'</h2><p>'+esc(outingText("friends","bannerSub","foSub"))+'</p>'
-    + '<button class="btn" type="button" onclick="MG.friendsGo()">'+esc(outingText("friends","bannerCta","foStart"))+' '+arrowEnd()+'</button></div>'
-    + '<div class="pb-art" style="font-size:56px;text-align:center">👥</div></div></section>';
 }
 function friendsStepHTML(){
   var s = friendsAns.step;
@@ -3459,11 +3450,6 @@ function outingSaveBtnHTML(res, source){
   return '<button class="btn btn-teal" type="button" onclick="'+fn+'">💾 '+esc(t("svSaveOuting"))+'</button> ';
 }
 /* Home strip: saved trips live in ONE place (#/trips). */
-function tripsBannerHTML(){
-  return '<section class="section"><div class="plan-banner"><div class="pb-text"><h2>✈️ '+esc(t("trips"))+'</h2><p>'+esc(t("svHomeTrips"))+'</p>'
-    + '<button class="btn" type="button" onclick="location.hash=\'#/trips\'">'+esc(t("svViewTrips"))+' '+arrowEnd()+'</button></div>'
-    + '<div class="pb-art" style="font-size:56px;text-align:center">✈️</div></div></section>';
-}
 /* Sample trip: real top-rated Cairo places WITH coordinates (so the map
    can pin them). Giza Pyramids has no coordinates in the data, so it is
    the trip cover photo only — never a stop. Day titles are real Cairo
@@ -4132,6 +4118,75 @@ function botToggle(){
   if(fab) fab.textContent = bot.open ? "✕" : "🤖";
   if(bot.open && !bot.started) botStart();
 }
+
+/* ---------- planning menu (home declutter, 2026-11-28) ----------
+   The home banners for the four go-out flows (today / friends / builder /
+   my trips) were removed from the home screen; ONE small circular button
+   (opposite side from the bot FAB) opens this small menu instead. The
+   button shows on the home route only (body.route-home, set in route()).
+   Menu items use the flows' own i18n titles for today (tdTitle) and trips
+   (trips); friends and planner use the Variant B menu labels pmFriends
+   ("أخرج مع صحابي") and pmPlanner ("باني الرحلات"). Only pmFab/pmTitle/
+   pmFriends/pmPlanner are new keys. Items are shown only for enabled
+   features. */
+function planMenuItems(){
+  var all = [
+    {icon:"🎯", label:t("tdTitle"), route:"#/today", feat:"today"},
+    {icon:"👥", label:t("pmFriends"), route:"#/friends", feat:"friends"},
+    {icon:"🗺️", label:t("pmPlanner"), route:"#/planner", feat:"planner"},
+    {icon:"✈️", label:t("trips"), route:"#/trips", feat:"trips"}
+  ];
+  return all.filter(function(it){ return featureEnabled(it.feat); });
+}
+function planFabSync(){
+  var fab = document.getElementById("plan-fab");
+  var menu = document.getElementById("plan-menu");
+  if(!fab || !menu) return;
+  var items = planMenuItems();
+  fab.title = t("pmFab");
+  fab.setAttribute("aria-label", t("pmFab"));
+  fab.style.display = items.length ? "" : "none";
+  menu.innerHTML = '<div class="plan-menu-title">'+esc(t("pmTitle"))+'</div>'
+    + items.map(function(it){
+        return '<button type="button" class="plan-menu-item" role="menuitem" onclick="MG.planMenuGo(\''+it.route+'\')"><span class="pm-ic">'+it.icon+'</span><span>'+esc(it.label)+'</span><span class="pm-arrow">'+arrowEnd()+'</span></button>';
+      }).join("");
+}
+function mountPlanFab(){
+  if(document.getElementById("plan-fab")) return;
+  var fab = document.createElement("button");
+  fab.id = "plan-fab"; fab.className = "plan-fab"; fab.type = "button";
+  fab.innerHTML = "🧭";
+  fab.addEventListener("click", function(e){ e.stopPropagation(); planMenuToggle(); });
+  var menu = document.createElement("div");
+  menu.id = "plan-menu"; menu.className = "plan-menu"; menu.setAttribute("role", "menu");
+  menu.setAttribute("aria-label", t("pmTitle"));
+  document.body.appendChild(fab);
+  document.body.appendChild(menu);
+  planFabSync();
+  document.addEventListener("click", function(e){
+    var m = document.getElementById("plan-menu");
+    if(!m || !m.classList.contains("open")) return;
+    if(e.target && e.target.closest && (e.target.closest("#plan-menu") || e.target.closest("#plan-fab"))) return;
+    planMenuClose();
+  });
+  document.addEventListener("keydown", function(e){
+    if(e.key === "Escape") planMenuClose();
+  });
+}
+function planMenuToggle(){
+  var menu = document.getElementById("plan-menu");
+  if(!menu) return;
+  planFabSync();
+  menu.classList.toggle("open");
+}
+function planMenuClose(){
+  var menu = document.getElementById("plan-menu");
+  if(menu) menu.classList.remove("open");
+}
+function planMenuGo(route){
+  planMenuClose();
+  location.hash = route;
+}
 function botMsgsEl(){ return document.getElementById("bot-msgs"); }
 function botScroll(){ const m = botMsgsEl(); if(m) m.scrollTop = m.scrollHeight; }
 function botSay(html, who){
@@ -4620,9 +4675,9 @@ function bootMain(){
      [FIX stage5d-1] the gate decision still lands via initFirebase()
      below and replaces the view with the gate screen when gated. */
   hideSplash();
-  renderInitial(); mountBot();
+  renderInitial(); mountBot(); mountPlanFab();
   initFirebase().then(function(){
-    if(gateState === 'open'){ render(); mountBot(); }
+    if(gateState === 'open'){ render(); mountBot(); mountPlanFab(); }
     else { renderGateScreen(); }
   });
   /* PWA: register the service worker (skipped offline / in jsdom). */
@@ -4681,7 +4736,7 @@ return {
   friendsGo, friendsSet, friendsGov, friendsToggleInterest, friendsShow, friendsBack, friendsRestart, friendsGenerate, friendsShare, friendsShareURL, friendsShareText, friendsFromQuery,
   delTrip, saveTodayOuting, saveFriendsOuting, renameTrip, tripRemoveStop, tripMoveStop, tripAddStop, tripSetStart, tripAddDay, tripRemoveDay,
   tripRemoveStopUI, tripMoveStopUI, tripAddStopUI, tripAddDayUI, tripRemoveDayUI, tripSetStartUI, tripAddFilter,
-  optimizeDay, subscribePlan, submitCheckout, checkoutMethodChanged, toggleAdVideo, botToggle, botStart, botAddToPlanner,
+  optimizeDay, subscribePlan, submitCheckout, checkoutMethodChanged, toggleAdVideo, botToggle, botStart, botAddToPlanner, planMenuGo,
   _bot: ()=>bot, _botConfig: botConfig, _botGenerate: botGeneratePlan, _botPacking: botPackingFor,
   _todayGenerate: todayGenerate, _todayParseHours: todayParseHours, _todayCardHTML: todayCardHTML,
   _friendsGenerate: friendsGenerate, _friendsCardHTML: friendsCardHTML, _friendsShareURL: friendsShareURL, _friendsShareText: friendsShareText, _friendsFromQuery: friendsFromQuery, _outingConfig: outingConfig, _setOutingOverrides: setOutingOverrides,
@@ -4723,6 +4778,7 @@ return {
   _setPubFeatures: (f)=>{ pubFeatures = f; }, _setPubHomePage: (p)=>{ pubHomePage = p; },
   _setPubNav: (n)=>{ pubNav = n; }, _pubNav: ()=>pubNav, _pubFeatures: ()=>pubFeatures, _pubHomePage: ()=>pubHomePage,
   _mountBot: mountBot, _adsHTML: adsHTML, _renderHome: renderHome, _renderPlace: renderPlace,
+  _mountPlanFab: mountPlanFab, _planMenuToggle: planMenuToggle, _planMenuClose: planMenuClose, _planMenuGo: planMenuGo, _planMenuItems: planMenuItems, _planFabSync: planFabSync,
   _applyPubNav: applyPubNav, _featureOffHTML: featureOffHTML
 };
 })();

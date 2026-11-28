@@ -287,7 +287,10 @@ function dynImport(url){
 function withTimeout(promise, ms){
   return Promise.race([promise, new Promise((_, rej)=>setTimeout(()=>rej(new Error("timeout")), ms))]);
 }
-async function initFirebase(){
+let lockInitPromise = null; /* [FIX lock-gate] one Firebase init per page load */
+function initFirebase(){
+  if(lockInitPromise) return lockInitPromise;
+  lockInitPromise = (async ()=>{
   try{
     const cfg = window.MG_FIREBASE_CONFIG;
     if(!cfg || !cfg.apiKey || String(cfg.apiKey).indexOf("PASTE")===0){ gatePending = false; return; }
@@ -301,6 +304,8 @@ async function initFirebase(){
     if(!gateOk){ return; }          // gated: no Firestore data loads at all
     await loadFromFirestore();
   }catch(e){ fdb = null; fmod = null; gatePending = false; /* offline / blocked: bundled data stays */ }
+  })();
+  return lockInitPromise;
 }
 /* ---------- [PATCH stage5d] device-access: gate check + handlers + screens ---------- */
 async function gateCheck(){
@@ -511,6 +516,7 @@ function gateScreenHTML(){
     + '<p class="muted small">' + esc(L2('حماية الموقع على موقع ثابت هي «أفضل جهد»: الأكواد تنتهي ويمكن إلغاؤها من الإدارة. لا تشارك كودك مع أحد.', 'Protection on a static site is best-effort: codes expire and can be revoked from the admin panel. Do not share your code with anyone.')) + '</p></section></div>';
 }
 function renderGateScreen(){
+  hideSplash(); /* [FIX lock-gate] the gate screen replaces the splash */
   const v = document.getElementById('view');
   if(v) v.innerHTML = gateScreenHTML();
   /* [FIX stage5d-1] the bot answers from bundled data, so a gated user
@@ -753,7 +759,27 @@ async function loadFromFirestore(){
     }
     applySettings();
     applyTestSettings();
-    if(appLockState()){ showLockScreen(); return; }
+    /* [FIX lock-gate] the lock state is known only when the mg_settings
+       read succeeded (rSettings non-null). Record it + cache it. When the
+       read failed and there is no cached state, do NOT render home content
+       and do NOT hide a lock screen that is showing — the splash (with its
+       retry button) stays up instead. A cached state is the fallback for a
+       failed re-confirm (cached-unlocked keeps the home it already
+       rendered; cached-locked keeps the maintenance screen). */
+    if(rSettings){ lockKnown = true; lockCacheWrite(appLockState()); }
+    if(appLockState()){ hideSplash(); showLockScreen(); return; }
+    if(!lockKnown){
+      /* The live read failed: fall back to the CACHED state (not the
+         bundled default, which is always unlocked). A cached-locked state
+         keeps the maintenance screen (fail-closed); no cache means the
+         lock state is unknown, so never render home content. */
+      const cached = lockCacheRead();
+      if(cached && cached.locked === true){ hideSplash(); showLockScreen(); return; }
+      if(!cached){ showSplash(); return; }
+      /* cached unlocked: fall through and render the home it already has. */
+    }
+    hideLockScreen(); /* cached-locked -> unlocked transition (or a no-op) */
+    hideSplash();
     render();
     mountBot(); /* [FIX stage5d-1] re-mount after a successful gate submit */
   }catch(e){ /* keep bundled data */ }
@@ -4352,6 +4378,7 @@ function appLockState(){
 }
 let lockPoll = null;
 function showLockScreen(){
+  hideSplash(); /* [FIX lock-gate] the maintenance screen replaces the splash */
   const ls = document.getElementById("lock-screen");
   const appEl = document.getElementById("app");
   const langScreen = document.getElementById("lang-screen");
@@ -4369,7 +4396,11 @@ function showLockScreen(){
       try{
         const { doc, getDoc } = fmod;
         const snap = await withTimeout(getDoc(doc(fdb, "mg_settings", "appLock")), 8000);
-        if(snap && snap.exists && snap.exists() && snap.data() && snap.data().locked !== true){ location.reload(); }
+        if(snap && snap.exists && snap.exists() && snap.data()){
+          /* [FIX lock-gate] a live re-check is a known state: cache it. */
+          lockKnown = true; lockCacheWrite(!!snap.data().locked);
+          if(snap.data().locked !== true){ location.reload(); }
+        }
       }catch(e){}
     }, 60000);
   }
@@ -4381,6 +4412,110 @@ function hideLockScreen(){
   if(lockPoll){ clearInterval(lockPoll); lockPoll = null; }
 }
 function checkAppLock(){ return appLockState() ? showLockScreen() : (hideLockScreen(), false); }
+
+/* ---------- [FIX lock-gate] lock-state gating (2026-11-28) ----------
+   BUG (manager, live 2026-11-28 13:51): on a fresh visit the FULL home
+   page rendered from bundled data (bundled appLock defaults to unlocked)
+   and stayed visible for ~4-8 s until the live Firestore read returned;
+   on a slow network / an 8 s read timeout the home stayed visible even
+   though the owner had locked the app.
+   FIX — never render home content until the lock state is KNOWN:
+   - A neutral splash (logo only, in index.html, visible from the first
+     paint) covers the page until a lock state is known.
+   - The last known lock state is cached in localStorage (mg_lockCache)
+     and used IMMEDIATELY on later visits: cached locked -> the
+     maintenance screen at once (no wait for the live read); cached
+     unlocked -> home renders immediately, then the live read re-confirms
+     in the background.
+   - A failed / timed-out live read falls back to the cached state.
+   - No cache + a failed / timed-out read -> the splash stays up with a
+     retry button. Home content is NEVER shown while the state is unknown.
+   - The lock state is re-checked when the tab becomes visible again or
+     the window regains focus (returning to the tab / waking the phone).
+   - Read-only: no Firestore writes anywhere in this block (the cache is
+     localStorage only). The 60s poll in showLockScreen() is unchanged
+     apart from writing the cache. */
+let lockKnown = false;        /* a live lock read succeeded this session */
+function lockCacheRead(){
+  try{
+    const v = LS.get("lockCache", null);
+    if(v && typeof v.locked === "boolean" && typeof v.at === "number") return v;
+  }catch(e){}
+  return null;
+}
+function lockCacheWrite(locked){
+  try{ LS.set("lockCache", { locked: !!locked, at: Date.now() }); }catch(e){}
+}
+function showSplash(){
+  const s = document.getElementById("lock-splash");
+  if(s) s.hidden = false;
+  const app = document.getElementById("app"); if(app) app.classList.add("hidden");
+  const ls = document.getElementById("lang-screen"); if(ls) ls.classList.add("hidden");
+}
+function hideSplash(){
+  const s = document.getElementById("lock-splash");
+  if(s) s.hidden = true;
+}
+function showSplashRetry(){
+  const s = document.getElementById("lock-splash");
+  if(!s) return;
+  s.hidden = false;
+  const r = document.getElementById("lock-retry");
+  if(r) r.hidden = false;
+  const app = document.getElementById("app"); if(app) app.classList.add("hidden");
+  const ls = document.getElementById("lang-screen"); if(ls) ls.classList.add("hidden");
+}
+function lockRetry(){
+  const r = document.getElementById("lock-retry");
+  if(r) r.hidden = true;
+  if(fdb && fmod){
+    /* Firebase is already up: just re-read the settings (fast path). */
+    loadFromFirestore().then(function(){
+      if(gateState !== 'open'){ hideSplash(); renderGateScreen(); return; }
+      if(lockKnown){ hideSplash(); bootMain(); return; }
+      showSplashRetry();
+    });
+    return;
+  }
+  lockInitPromise = null; /* allow a fresh init attempt (the last one failed) */
+  initFirebase().then(function(){
+    if(gateState !== 'open'){ hideSplash(); renderGateScreen(); return; }
+    if(lockKnown){ hideSplash(); bootMain(); return; }
+    showSplashRetry();
+  });
+}
+/* Re-check the lock state when the tab becomes visible again or the window
+   regains focus (returning to the tab / waking the phone). Throttled to
+   one re-check per 10 s — a focus + visibilitychange pair fires together
+   on return. Skipped while gated (the gate screen is the active screen;
+   the lock is checked after the gate opens) and while Firebase is not up
+   (boot's init covers it). A failed read keeps the current screen. */
+let lockRefreshAt = 0;
+function lockRefresh(){
+  const now = Date.now();
+  if(now - lockRefreshAt < 10000) return;
+  lockRefreshAt = now;
+  if(!fdb || !fmod) return;
+  if(gateState !== 'open') return;
+  if(document.hidden) return;
+  (async ()=>{
+    try{
+      const { doc, getDoc } = fmod;
+      const snap = await withTimeout(getDoc(doc(fdb, "mg_settings", "appLock")), 8000);
+      if(!snap || !snap.exists || !snap.exists()) return;
+      const locked = !!(snap.data() && snap.data().locked);
+      lockKnown = true;
+      lockCacheWrite(locked);
+      if(locked){ hideSplash(); showLockScreen(); }
+      else {
+        const lsEl = document.getElementById("lock-screen");
+        if(lsEl && !lsEl.hidden){ hideLockScreen(); bootMain(); }
+      }
+    }catch(e){ /* keep the current screen + cached state */ }
+  })();
+}
+document.addEventListener("visibilitychange", function(){ if(!document.hidden) lockRefresh(); });
+window.addEventListener("focus", lockRefresh);
 
 /* ---------- stub checkout (no real money) ----------
    Reached from the paywall "subscribe" button. If payment mode is not
@@ -4459,12 +4594,16 @@ function renderInitial(){ /* [FIX stage5d-1] one guarded initial paint at boot *
   try{ render(); }finally{ gatePending = gp; }
 }
 function render(){ route(); }
-function boot(){
-  seedData();
-  buildLangButtons();
-  applyTestSettings();
-  if(appLockState()){ showLockScreen(); initFirebase(); return; }
+function bootMain(){
+  /* Post-lock-gate boot body: language screen, first paint, Firebase
+     init. Runs once the lock state is known (live read) or a cached state
+     applies (cached-unlocked renders immediately; cached-locked shows the
+     maintenance screen and only reaches here after a live unlock).
+     initFirebase() is idempotent, so calling it here after an earlier
+     no-cache init is a no-op. */
+  if(appLockState()){ hideSplash(); showLockScreen(); initFirebase(); return; }
   if(!lang){
+    hideSplash();
     document.documentElement.lang="ar"; document.documentElement.dir="rtl";
     const ls = $("#lang-screen"); if(ls) ls.classList.remove("hidden");
     const app = $("#app"); if(app) app.classList.add("hidden");
@@ -4475,17 +4614,12 @@ function boot(){
   const app = $("#app"); if(app) app.classList.remove("hidden");
   applyI18nStatic();
   applySettings();
-  /* [FIX stage5d-1] render synchronously at boot (pre-5d behaviour): the
-     first paint must not wait for the Firebase CDN import + gate check
-     (~1-2 s blank). The gate decision still lands via initFirebase()
-     below and replaces the view with the gate screen when gated; hash
-     navigation while the check runs is blocked by the gatePending guard
-     in route(). Brief bundled-content flash in gated modes is the
-     documented best-effort tradeoff (see stage5d-report.md).
-     NOTE: route() refuses to render while gatePending is true, so the
-     initial paint lifts the guard for that one call only (renderInitial)
-     and re-arms it immediately — navigation stays blocked until the
-     check resolves. */
+  /* [FIX lock-gate] the first paint happens here only because the lock
+     state is known (or a cached-unlocked state applies). With no cache
+     the splash stays up until initFirebase() resolves (see boot()).
+     [FIX stage5d-1] the gate decision still lands via initFirebase()
+     below and replaces the view with the gate screen when gated. */
+  hideSplash();
   renderInitial(); mountBot();
   initFirebase().then(function(){
     if(gateState === 'open'){ render(); mountBot(); }
@@ -4498,8 +4632,46 @@ function boot(){
     }
   }catch(e){}
 }
+function boot(){
+  seedData();
+  buildLangButtons();
+  applyTestSettings();
+  /* [FIX lock-gate] never render home content until the lock state is
+     known. The splash (logo only) is visible in the HTML from the first
+     paint and is hidden only once a lock state is known. */
+  if(appLockState()){ hideSplash(); showLockScreen(); initFirebase(); return; } /* test seam / bundled lock */
+  const cached = lockCacheRead();
+  if(cached && cached.locked === true){
+    /* Cached locked: maintenance screen immediately, no wait for the
+       live read. The live read re-confirms in the background. */
+    hideSplash(); showLockScreen();
+    initFirebase().then(function(){
+      if(gateState !== 'open'){ renderGateScreen(); return; }
+      if(lockKnown && !appLockState()){ hideLockScreen(); bootMain(); }
+      /* locked still, or the read failed: stay on the maintenance screen
+         (fail-closed to the cached locked state). */
+    });
+    return;
+  }
+  if(cached && cached.locked === false){
+    /* Cached unlocked: render home immediately (fast path), re-confirm
+       the lock state in the background via bootMain()'s initFirebase(). */
+    bootMain();
+    return;
+  }
+  /* No cache: keep the splash up and do the live read first. */
+  showSplash();
+  initFirebase().then(function(){
+    if(gateState !== 'open'){ hideSplash(); renderGateScreen(); return; }
+    if(lockKnown){ hideSplash(); bootMain(); return; }
+    /* The live read failed / timed out and there is no cache: keep the
+       splash with a retry button. Never show home content. */
+    showSplashRetry();
+  });
+}
 window.MG_gatePass = gateSubmitPasscode;
 window.MG_gateCode = gateSubmitCode;
+window.MG_lockRetry = lockRetry; /* [FIX lock-gate] splash retry button */
 window.MG_t = k => t(k);
 return {
   boot, setLang, showLangScreen, showNotifications, toggleFav, toggleTripSel: toggleTrip,
@@ -4538,6 +4710,14 @@ return {
   _purchasablePlans: purchasablePlans, _paywallBlockHTML: paywallBlockHTML,
   _renderGateScreen: renderGateScreen, _gateScreenHTML: gateScreenHTML,
   _setFdb: (db, mod)=>{ fdb = db; fmod = mod; },
+  /* [FIX lock-gate] test seams: lock cache, splash, re-check, boot. */
+  _loadFromFirestore: loadFromFirestore,
+  _lockCacheRead: lockCacheRead, _lockCacheWrite: lockCacheWrite,
+  _lockKnown: ()=>lockKnown, _setLockKnown: (v)=>{ lockKnown = !!v; },
+  _showSplash: showSplash, _hideSplash: hideSplash, _showSplashRetry: showSplashRetry,
+  _lockRetry: lockRetry, _lockRefresh: lockRefresh, _bootMain: bootMain,
+  _resetLockInit: ()=>{ lockInitPromise = null; },
+  _resetLockRefresh: ()=>{ lockRefreshAt = 0; },
   _featureEnabled: featureEnabled, _pubRenderBlock: pubRenderBlock, _pubRenderBlocks: pubRenderBlocks,
   _renderCustomPage: renderCustomPage, _loadPubPages: loadPubPages,
   _setPubFeatures: (f)=>{ pubFeatures = f; }, _setPubHomePage: (p)=>{ pubHomePage = p; },

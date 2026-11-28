@@ -6,10 +6,10 @@
    cached. Firebase/Firestore hosts are NEVER intercepted or cached: the
    lock state and all live data always come from the network.
    Bump CACHE on every app-shell release. */
-const CACHE = "masrguide-v2-9";
+const CACHE = "masrguide-v2-10";
 const SHELL = [
   "./", "./index.html",
-  "./styles.css?v=3.2", "./app.js?v=3.6", "./i18n-v2.js?v=3.3",
+  "./styles.css?v=3.2", "./app.js?v=3.7", "./i18n-v2.js?v=3.3",
   "./data-v2.js?v=3.4", "./nearby-services.js?v=3.2", "./firebase-config.js?v=2.8",
   "./manifest.json",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-512-maskable.png"

@@ -23,6 +23,28 @@
 <script src="nearby-services.js?v=3.2"></script>
 </head>
 <body>
+<style>
+/* [FIX lock-gate] neutral splash: logo only, visible from the first paint
+   until the appLock state is known. The [hidden] rule in styles.css wins
+   over display, so hiding it via .hidden works. */
+#lock-splash{position:fixed;inset:0;z-index:200;background:#f7f1e5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px}
+#lock-splash[hidden]{display:none}
+#lock-splash .ls-logo{font-family:Cairo,Inter,sans-serif;font-size:28px;font-weight:800;color:#5b3a1e;line-height:1.1}
+#lock-splash .ls-sub{font-family:Cairo,Inter,sans-serif;font-size:13px;color:#8a6d3b}
+#lock-splash .ls-spin{width:28px;height:28px;border-radius:50%;border:3px solid #e7c65a;border-top-color:#5b3a1e;animation:lockspin 1s linear infinite}
+#lock-splash .ls-retry{font-family:Cairo,Inter,sans-serif;font-size:15px;font-weight:700;color:#fff;background:#5b3a1e;border:0;border-radius:999px;padding:11px 24px;cursor:pointer}
+@keyframes lockspin{to{transform:rotate(360deg)}}
+</style>
+<!-- ===== شاشة انتظار القفل (شعار فقط حتى يُعرف وضع القفل) ===== -->
+<div id="lock-splash">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:6px">
+    <svg viewBox="0 0 64 64" aria-hidden="true" style="width:76px;height:76px"><circle cx="50" cy="13" r="4.5" fill="#e7c65a"/><polygon points="10,50 22,30 34,50" fill="#a8821f"/><polygon points="24,50 40,14 40,50" fill="#e7c65a"/><polygon points="40,14 56,50 40,50" fill="#c9a227"/><rect x="8" y="50" width="48" height="2.5" fill="#5b3a1e"/></svg>
+    <div class="ls-logo">MasrGuide</div>
+    <div class="ls-sub">Explore Egypt</div>
+  </div>
+  <div class="ls-spin" aria-hidden="true"></div>
+  <button id="lock-retry" type="button" class="ls-retry" hidden onclick="window.MG_lockRetry &amp;&amp; window.MG_lockRetry()">🔄 إعادة المحاولة / Retry</button>
+</div>
 
 <!-- ===== شاشة اختيار اللغة (أول شاشة) ===== -->
 <section id="lang-screen" class="lang-screen hidden">
@@ -89,6 +111,6 @@ if('serviceWorker' in navigator){
   });
 }
 </script>
-<script src="app.js?v=3.6"></script>
+<script src="app.js?v=3.7"></script>
 </body>
 </html>

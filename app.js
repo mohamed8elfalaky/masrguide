@@ -633,9 +633,10 @@ function toast(msg){
    What it adds:
    1. mapsUrl(item) — REPLACES the old one (which always built a Google
       search URL). Verified coords -> directions URL (Google Maps dir, or
-      Apple Maps daddr on iOS). Approximate / no coords -> search URL by
+      Apple Maps daddr on iOS). Approximate coords -> search URL by
       name+city (Google Maps search, or Apple Maps ?q= on iOS), labelled
-      "الموقع تقريبي". An admin-set mapsLink override wins over everything.
+      "الموقع تقريبي". NO coords -> null (AUDIT 2026-11-28: no directions
+      button at all). An admin-set mapsLink override wins over everything.
    2. directionsBtn(item) — the "الاتجاهات" button + approx label.
    3. renderNearbyMap(place) — a Leaflet map of nearby services WITH coords
       on the place page (gold pin = verified, grey pin = approximate,
@@ -694,12 +695,20 @@ function itemCity(it){
 
 /* ---------- mapsUrl: REPLACES the old function (app.js ~line 317) ----------
    Verified coords  -> directions URL with lat,lng.
-   Approximate/none -> search URL by name+city (never the approximate
+   Approximate coords -> search URL by name+city (never the approximate
    coords — the owner requires a search link when coords are unconfirmed).
+   NO coords (lat/lng null) -> null (AUDIT 2026-11-28: no directions
+   button at all for these items; directionsBtn() returns "").
    mapsLink (set from the admin) overrides everything. */
 function mapsUrl(it){
   if(!it) return "#";
   if(it.mapsLink && String(it.mapsLink).trim()) return String(it.mapsLink).trim();
+  /* AUDIT (owner order 2026-11-28): no coords -> NO link at all.
+     directionsBtn() returns "" for these items, so no directions button
+     is rendered anywhere (place page, place cards, nearby-service rows).
+     Verified coords keep the dir link; approximate coords keep the
+     search link below. */
+  if(it.lat == null || it.lng == null) return null;
   var ios = isIOS();
   var hasVerifiedCoords = (it.lat != null && it.lng != null && it.coordsVerified === "verified");
   if(hasVerifiedCoords){
@@ -724,7 +733,12 @@ function isDirectionsLink(it){
 /* ---------- the "الاتجاهات" button (+ "الموقع تقريبي" label when the
    link is a search link). cls: extra button classes, e.g. "btn-sm". ---------- */
 function directionsBtn(it, cls){
-  var label = '<a class="btn btn-ghost ' + (cls || "") + '" target="_blank" rel="noopener" href="' + esc(mapsUrl(it)) + '" onclick="event.stopPropagation()">🧭 ' + esc(t2("directions")) + '</a>';
+  /* AUDIT (owner order 2026-11-28): no coords -> no button at all
+     (not even the old name+city search link, and no approx label).
+     mapsUrl() returns null for these items. */
+  var url = mapsUrl(it);
+  if(url == null) return "";
+  var label = '<a class="btn btn-ghost ' + (cls || "") + '" target="_blank" rel="noopener" href="' + esc(url) + '" onclick="event.stopPropagation()">🧭 ' + esc(t2("directions")) + '</a>';
   if(!isDirectionsLink(it)){
     label += ' <span class="muted small dir-approx">📍 ' + esc(t2("approxLocation")) + '</span>';
   }
@@ -734,8 +748,9 @@ function directionsBtn(it, cls){
 /* ---------- nearby-services map (place page) ----------
    Pins only services WITH coords (verified gold, approximate grey);
    the place itself is the brown pin. Services without coords are NOT
-   on the map — they stay in the list below it, with a directions
-   search link. Reuses the existing loadLeaflet() + renderSchematicMap()
+   on the map — they stay in the list below it, with NO directions
+   button (AUDIT 2026-11-28). Reuses the existing loadLeaflet() +
+   renderSchematicMap()
    pattern (schematic first, Leaflet upgrades when loaded). */
 function renderNearbyMap(p){
   var shell = document.getElementById("nearby-map-shell");
@@ -969,6 +984,7 @@ function navKeyFor(hash){
   if(hash.indexOf("#/trips")===0 || hash.indexOf("#/trip/")===0 || hash.indexOf("#/planner")===0) return "trips";
   if(hash.indexOf("#/favorites")===0) return "favorites";
   if(hash.indexOf("#/account")===0) return "account";
+  if(hash.indexOf("#/services")===0) return "services";
   return "";
 }
 function route(){
@@ -994,6 +1010,7 @@ function route(){
   if(parts[0]==="account") return renderAccount();
   if(parts[0]==="credits") return renderCredits();
   if(parts[0]==="checkout") return renderCheckout(parts[1]);
+  if(parts[0]==="services") return renderServices();
   return renderHome();
 }
 window.addEventListener("hashchange", route);
@@ -1106,7 +1123,7 @@ function renderHome(){
   P.hero = '<section class="hero-photo">'
     + (heroImg ? '<img class="hero-img" src="'+esc(heroImg)+'" alt="" onerror="this.remove()">' : "")
     + '<div class="hero-shade"></div><div class="hero-inner"><h1>'+esc(heroText("title"))+'</h1><span class="hero-rule"></span><p>'+esc(heroText("subtitle"))+'</p>'
-    + '<div class="searchbar"><input id="home-q" placeholder="'+esc(t("searchPhShort"))+'" onkeydown="if(event.key===\'Enter\')MG.searchHome()" aria-label="'+esc(t("search"))+'">'
+    + '<div class="searchbar"><input id="home-q" placeholder="'+esc(t("searchPhShort"))+'" onkeydown="MG.searchHomeKey(event)" aria-label="'+esc(t("search"))+'">'
     + '<button class="search-go" type="button" onclick="MG.searchHome()" aria-label="'+esc(t("search"))+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></button></div></div></section>';
   P.categories = '<section class="section"><div class="section-head"><h2><svg class="sec-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5z"/></svg>'+t("exploreByType")+'</h2>'+va+'</div><div class="cat-grid">'
     + categories.map(catCard).join("") + '</div></section>';
@@ -1133,11 +1150,13 @@ function renderHome(){
   const homeAds2 = adsHTML("home", "banner", 2);
   if(homeAds2 && homeAds) html += '<div class="ad-slot">'+homeAds2.split("</div>").slice(1).join("</div>")+'</div>';
   /* hero is full-bleed; the rest lives in the wrap */
+  html += '<section class="section"><div class="plan-banner"><div class="pb-text"><h2>🏥 '+t("services")+'</h2><p>'+t("svcIntro")+'</p><button class="btn" type="button" onclick="location.hash=\'#/services\'">'+t("viewAll")+arrowEnd()+'</button></div></div></section>';
   const heroHtml = (secs.indexOf("hero")>=0) ? P.hero : "";
   const rest = html.replace(P.hero, "");
   $("#view").innerHTML = heroHtml + '<div class="wrap">' + rest + '</div>';
   applySettings();
   observeAds();
+  bindSuggestInputs();
 }
 function subscribePlan(id){
   location.hash = "#/checkout/" + id;
@@ -1151,6 +1170,273 @@ function searchHome(){
   if(!q) return;
   try{ sessionStorage.setItem("mg_q", q); }catch(e){}
   location.hash = "#/category/all";
+}
+/* ---------- smart search: autocomplete suggestions (2026-11-28) ----------
+   normAr(): ignore Arabic diacritics, hamza forms, ة/ه, ى/ي. getSuggestions()
+   returns {places, services, govs, types} for a raw query (>= 2 chars).
+   The dropdown is appended to document.body (position:fixed) so the hero's
+   overflow:hidden never clips it; it follows the input on scroll/resize. */
+function normAr(s){
+  s = String(s == null ? "" : s).toLowerCase();
+  s = s.replace(/[\u064b-\u0652\u0670\u0640]/g, "");
+  s = s.replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/ؤ/g, "و").replace(/ئ/g, "ي");
+  return s.replace(/\s+/g, " ").trim();
+}
+var SG_SYN = {
+  "مسجد": {cat:"religious"}, "مساجد": {cat:"religious"}, "جامع": {cat:"religious"}, "جوامع": {cat:"religious"},
+  "فندق": {svc:"hotel"}, "فنادق": {svc:"hotel"},
+  "صيد": {svc:"pharmacy"}, "صيدليه": {svc:"pharmacy"}, "صيدليات": {svc:"pharmacy"},
+  "مطعم": {svc:"restaurant"}, "مطاعم": {svc:"restaurant"},
+  "مستشفى": {svc:"hospital"}, "مستشفي": {svc:"hospital"}, "مستشفيات": {svc:"hospital"},
+  "متحف": {cat:"cultural"}, "متاحف": {cat:"cultural"}
+};
+function catLabel(id){ var c = catOf(id); return c ? L(c.name) : id; }
+function getSuggestions(raw){
+  var q = normAr(raw);
+  var out = {places:[], services:[], govs:[], types:[]};
+  if(!q || q.length < 2) return out;
+  var syn = SG_SYN[q] || null;
+  var i, p, s, name, rest, score;
+  var scored = [];
+  for(i=0;i<places.length;i++){
+    p = places[i];
+    name = normAr(placeText(p,"name") + " " + (p.name.en||"") + " " + (p.name.ar||""));
+    rest = normAr(L(p.city) + " " + L(p.gov) + " " + placeText(p,"desc") + " " + ((p.desc && p.desc.en)||"") + " " + catLabel(p.cat));
+    score = -1;
+    if(name.indexOf(q) === 0) score = 0;
+    else if(name.indexOf(q) >= 0) score = 1;
+    else if(rest.indexOf(q) >= 0) score = 2;
+    else if(syn && syn.cat && p.cat === syn.cat) score = 3;
+    if(score >= 0) scored.push({p:p, score:score, r:(avgRating(p)||0)});
+  }
+  scored.sort(function(a,b){ return (a.score-b.score) || (b.r-a.r); });
+  out.places = scored.slice(0,6).map(function(x){ return {kind:"place", id:x.p.id, label:placeText(x.p,"name"), sub:L(x.p.city)+" • "+catLabel(x.p.cat)}; });
+  var ss = [];
+  for(i=0;i<services.length;i++){
+    s = services[i];
+    name = normAr((L(s.name)||"") + " " + (s.name.en||"") + " " + (s.city||""));
+    score = -1;
+    if(name.indexOf(q) === 0) score = 0;
+    else if(name.indexOf(q) >= 0) score = 1;
+    else if(syn && syn.svc && s.type === syn.svc) score = 2;
+    if(score >= 0) ss.push({s:s, score:score});
+  }
+  ss.sort(function(a,b){ return a.score-b.score; });
+  out.services = ss.slice(0,4).map(function(x){ return {kind:"service", id:x.s.id, type:x.s.type, label:L(x.s.name), sub:svcTypeLabel(x.s.type) + (x.s.city ? " • " + x.s.city : "")}; });
+  var seen = {};
+  for(i=0;i<places.length;i++){
+    p = places[i];
+    var g = p.gov; if(!g) continue;
+    var key = g.ar || g.en; if(!key || seen[key]) continue;
+    if(normAr((g.ar||"") + " " + (g.en||"")).indexOf(q) >= 0){ seen[key]=1; out.govs.push({kind:"gov", id:key, label:L(g), sub:t("governorate")}); }
+    if(out.govs.length >= 4) break;
+  }
+  for(i=0;i<categories.length;i++){
+    var c = categories[i];
+    if(normAr(L(c.name)).indexOf(q) >= 0 || (syn && syn.cat === c.id)){
+      out.types.push({kind:"type", id:c.id, label:L(c.name), sub:t("category")});
+    }
+    if(out.types.length >= 4) break;
+  }
+  return out;
+}
+var sgBox = null, sgInput = null, sgItems = [], sgActive = -1, sgOpenFor = null, sgTimer = null;
+function sgClose(){
+  if(sgBox){ sgBox.remove(); sgBox = null; }
+  if(sgInput) sgInput.setAttribute("aria-expanded", "false");
+  sgInput = null; sgItems = []; sgActive = -1; sgOpenFor = null;
+}
+function sgGo(it){
+  var openFor = sgOpenFor;
+  sgClose();
+  if(!it) return;
+  if(it.kind === "place"){ location.hash = "#/place/" + it.id; return; }
+  if(it.kind === "type"){ location.hash = "#/category/" + it.id; return; }
+  if(it.kind === "gov"){
+    try{ sessionStorage.setItem("mg_gov", it.label); }catch(e){}
+    location.hash = "#/category/all"; return;
+  }
+  if(it.kind === "service"){
+    try{ sessionStorage.setItem("mg_svc_q", it.label); }catch(e){}
+    location.hash = "#/services"; return;
+  }
+  if(it.kind === "all" && openFor === "home-q"){ searchHome(); }
+}
+function sgPlaceBox(){
+  if(!sgBox || !sgInput) return;
+  var host = sgInput.parentElement || sgInput;
+  var r = host.getBoundingClientRect();
+  if(r.bottom < 0 || r.top > window.innerHeight){ sgClose(); return; }
+  sgBox.style.top = (r.bottom + 6) + "px";
+  sgBox.style.left = r.left + "px";
+  sgBox.style.width = r.width + "px";
+}
+function sgSetActive(i){
+  sgActive = i;
+  if(!sgBox) return;
+  var rows = sgBox.querySelectorAll(".sg-item");
+  for(var j=0;j<rows.length;j++){ rows[j].classList.toggle("sg-active", j === i); }
+  var row = rows[i];
+  if(row && row.scrollIntoView) row.scrollIntoView({block:"nearest"});
+}
+function sgRender(inp, res){
+  sgClose();
+  var box = document.createElement("div");
+  box.className = "sg-box";
+  box.setAttribute("role", "listbox");
+  var total = res.places.length + res.services.length + res.govs.length + res.types.length;
+  if(!total){
+    box.innerHTML = '<div class="sg-empty">' + esc(t("sgNoResults")) + '</div>';
+  } else {
+    sgItems = [];
+    var html = "";
+    var sections = [];
+    if(res.places.length) sections.push({title:t("sgPlaces"), icon:"📍", items:res.places});
+    if(res.services.length) sections.push({title:t("sgServices"), icon:"🛎", items:res.services});
+    if(res.govs.length) sections.push({title:t("sgGov"), icon:"🗺", items:res.govs});
+    if(res.types.length) sections.push({title:t("sgTypes"), icon:"🏷", items:res.types});
+    sections.forEach(function(sec){
+      html += '<div class="sg-head">' + esc(sec.title) + '</div>';
+      sec.items.forEach(function(it){
+        var idx = sgItems.length;
+        sgItems.push(it);
+        var ic = sec.icon;
+        if(it.kind === "service" && it.type && typeof SVC_TYPE_ICON !== "undefined" && SVC_TYPE_ICON[it.type]) ic = SVC_TYPE_ICON[it.type];
+        html += '<div class="sg-item" data-sg="' + idx + '" role="option"><span class="sg-ic">' + ic + '</span><span class="sg-tx"><b>' + esc(it.label) + '</b><small>' + esc(it.sub || "") + '</small></span></div>';
+      });
+    });
+    sgItems.push({kind:"all", id:"", label:t("sgAllResults"), sub:""});
+    html += '<div class="sg-item sg-all" data-sg="' + (sgItems.length - 1) + '" role="option"><span class="sg-ic">🔎</span><span class="sg-tx"><b>' + esc(t("sgAllResults")) + '</b></span></div>';
+    box.innerHTML = html;
+  }
+  box.addEventListener("mousedown", function(e){
+    var row = e.target && e.target.closest ? e.target.closest(".sg-item") : null;
+    if(!row) return;
+    e.preventDefault();
+    var i = parseInt(row.getAttribute("data-sg"), 10);
+    if(!isNaN(i) && sgItems[i]) sgGo(sgItems[i]);
+  });
+  document.body.appendChild(box);
+  sgBox = box; sgInput = inp; sgOpenFor = inp.id; sgActive = -1;
+  inp.setAttribute("aria-expanded", "true");
+  sgPlaceBox();
+}
+function sgShow(inp){
+  var res = getSuggestions(inp.value);
+  sgRender(inp, res);
+}
+function sgSchedule(inp, delay){
+  clearTimeout(sgTimer);
+  sgTimer = setTimeout(function(){ sgShow(inp); }, (delay == null ? 120 : delay));
+}
+function sgKey(e, inp){
+  if(e.key === "ArrowDown" || e.key === "ArrowUp"){
+    e.preventDefault();
+    if(!sgBox || sgOpenFor !== inp.id){ sgShow(inp); if(sgItems.length) sgSetActive(0); return; }
+    var n = sgItems.length; if(!n) return;
+    sgSetActive(e.key === "ArrowDown" ? (sgActive + 1) % n : (sgActive - 1 + n) % n);
+  } else if(e.key === "Escape"){ sgClose(); }
+  else if(e.key === "Enter" && inp.id !== "home-q"){
+    if(sgActive >= 0){ e.preventDefault(); sgGo(sgItems[sgActive]); }
+    else sgClose();
+  }
+}
+function bindSuggestInputs(){
+  var inputs = [];
+  var hq = document.getElementById("home-q"); if(hq) inputs.push(hq);
+  var fq = document.getElementById("f-q"); if(fq) inputs.push(fq);
+  inputs.forEach(function(inp){
+    if(inp.dataset.sgBound) return;
+    inp.dataset.sgBound = "1";
+    inp.setAttribute("autocomplete", "off");
+    inp.setAttribute("role", "combobox");
+    inp.setAttribute("aria-expanded", "false");
+    inp.addEventListener("input", function(){ sgSchedule(inp); });
+    inp.addEventListener("focus", function(){ if(normAr(inp.value).length >= 2) sgSchedule(inp, 0); });
+    inp.addEventListener("keydown", function(e){ sgKey(e, inp); });
+    inp.addEventListener("blur", function(){ setTimeout(function(){ if(document.activeElement !== inp) sgClose(); }, 180); });
+  });
+}
+function searchHomeKey(e){
+  if(e && e.key === "Enter"){
+    if(sgBox && sgOpenFor === "home-q" && sgActive >= 0){ sgGo(sgItems[sgActive]); return; }
+    searchHome();
+  }
+}
+if(typeof window !== "undefined"){
+  window.addEventListener("scroll", function(){ if(sgBox) sgPlaceBox(); }, true);
+  window.addEventListener("resize", function(){ if(sgBox) sgPlaceBox(); });
+}
+
+
+/* ---------- services directory ---------- */
+/* City (Arabic, as stored in data) -> governorate {ar,en}. Existing services
+   carry no gov field; new services carry gov directly and this map is the
+   fallback. Keep in sync with data-v2.json cities. */
+var CITY_GOV = {
+  "القاهرة":{ar:"القاهرة",en:"Cairo"},"الجيزة":{ar:"الجيزة",en:"Giza"},"6 أكتوبر":{ar:"الجيزة",en:"Giza"},
+  "الإسكندرية":{ar:"الإسكندرية",en:"Alexandria"},"أسوان":{ar:"أسوان",en:"Aswan"},"أسيوط":{ar:"أسيوط",en:"Asyut"},
+  "الأقصر":{ar:"الأقصر",en:"Luxor"},"الإسماعيلية":{ar:"الإسماعيلية",en:"Ismailia"},"الباويطي":{ar:"الجيزة",en:"Giza"},
+  "الجونة":{ar:"البحر الأحمر",en:"Red Sea"},"الزقازيق":{ar:"الشرقية",en:"Sharqia"},"السويس":{ar:"السويس",en:"Suez"},
+  "الغردقة":{ar:"البحر الأحمر",en:"Red Sea"},"الفيوم":{ar:"الفيوم",en:"Fayoum"},"المنصورة":{ar:"الدقهلية",en:"Dakahlia"},
+  "المنيا":{ar:"المنيا",en:"Minya"},"بني سويف":{ar:"بني سويف",en:"Beni Suef"},"بورسعيد":{ar:"بورسعيد",en:"Port Said"},
+  "خليج مكادي":{ar:"البحر الأحمر",en:"Red Sea"},"دمياط":{ar:"دمياط",en:"Damietta"},"دهب":{ar:"جنوب سيناء",en:"South Sinai"},
+  "رأس البر":{ar:"دمياط",en:"Damietta"},"سيوة":{ar:"مطروح",en:"Matrouh"},"شرم الشيخ":{ar:"جنوب سيناء",en:"South Sinai"},
+  "طنطا":{ar:"الغربية",en:"Gharbia"},"قنا":{ar:"قنا",en:"Qena"},"مرسى علم":{ar:"البحر الأحمر",en:"Red Sea"},
+  "مرسى مطروح":{ar:"مطروح",en:"Matrouh"},
+  "شبين الكوم":{ar:"المنوفية",en:"Monufia"},"مدينة السادات":{ar:"المنوفية",en:"Monufia"},
+  "بنها":{ar:"القليوبية",en:"Qalyubia"},"دمنهور":{ar:"البحيرة",en:"Beheira"},"بلطيم":{ar:"كفر الشيخ",en:"Kafr El Sheikh"},
+  "كفر الشيخ":{ar:"كفر الشيخ",en:"Kafr El Sheikh"},"دمياط الجديدة":{ar:"دمياط",en:"Damietta"},
+  "سمالوط":{ar:"المنيا",en:"Minya"},"أبو تيج":{ar:"أسيوط",en:"Asyut"},"طهطا":{ar:"سوهاج",en:"Sohag"},
+  "سوهاج":{ar:"سوهاج",en:"Sohag"},"نجع حمادي":{ar:"قنا",en:"Qena"},"كوم أمبو":{ar:"أسوان",en:"Aswan"},
+  "العلمين":{ar:"مطروح",en:"Matrouh"},"العريش":{ar:"شمال سيناء",en:"North Sinai"},"بئر العبد":{ar:"شمال سيناء",en:"North Sinai"},
+  "الخارجة":{ar:"الوادي الجديد",en:"New Valley"},"موط":{ar:"الوادي الجديد",en:"New Valley"}
+};
+function svcGov(s){ if(s.gov) return s.gov; return CITY_GOV[s.city] || null; }
+var SVC_TYPES = ["hotel","restaurant","market","pharmacy","hospital"];
+var SVC_TYPE_ICON = {hotel:"🏨", restaurant:"🍽", market:"🛒", pharmacy:"💊", hospital:"🏥"};
+function svcTypeLabel(ty){ return {hotel:t("hotels"), restaurant:t("restaurants"), market:t("markets"), pharmacy:t("pharmacies"), hospital:t("hospitals")}[ty] || ty; }
+function renderServices(){
+  var govs = [...new Set(services.map(function(s){ var g=svcGov(s); return g?L(g):""; }).filter(Boolean))].sort();
+  var svcQ0 = "";
+  try{ svcQ0 = sessionStorage.getItem("mg_svc_q")||""; sessionStorage.removeItem("mg_svc_q"); }catch(e){}
+  var html = '<div class="wrap"><section class="section">'
+    + '<p><a href="#/home">← '+t("home")+'</a></p>'
+    + '<div class="section-head"><h2>🏥 '+t("services")+'</h2><span class="muted" id="res-count"></span></div>'
+    + '<div class="filters">'
+    + '<div><label>'+t("search")+'</label><input id="f-q" value="'+esc(svcQ0)+'" placeholder="'+esc(t("svcSearchPh"))+'"></div>'
+    + '<div><label>'+t("svcType")+'</label><select id="f-type"><option value="">'+t("svcAllTypes")+'</option>'
+    + SVC_TYPES.map(function(ty){ return '<option value="'+ty+'">'+esc(svcTypeLabel(ty))+'</option>'; }).join("") + '</select></div>'
+    + '<div><label>'+t("filterGov")+'</label><select id="f-gov"><option value="">'+t("filterCity")+'</option>'
+    + govs.map(function(g){ return '<option>'+esc(g)+'</option>'; }).join("") + '</select></div>'
+    + '</div>'
+    + '<div style="margin-bottom:14px"><button class="btn btn-ghost btn-sm" id="f-clear">'+t("clearFilters")+'</button></div>'
+    + '<div id="svc-results" class="svc-grid"></div></section></div>';
+  $("#view").innerHTML = html;
+  var apply = function(){
+    var q = normAr($("#f-q").value||"");
+    var ty = $("#f-type").value;
+    var gov = $("#f-gov").value;
+    var list = services.slice();
+    if(ty) list = list.filter(function(s){ return s.type===ty; });
+    if(gov) list = list.filter(function(s){ var g=svcGov(s); return g && L(g)===gov; });
+    if(q) list = list.filter(function(s){ return normAr((L(s.name)||"")+" "+(s.name.en||"")+" "+(s.city||"")+" "+(s.address||"")).indexOf(q)>=0; });
+    $("#res-count").textContent = list.length+" "+t("resultsCount");
+    $("#svc-results").innerHTML = list.length ? list.map(function(s){
+      var g = svcGov(s);
+      return '<div class="svc-card"><b>'+esc(L(s.name))+'</b><div class="muted small">'
+        + (SVC_TYPE_ICON[s.type]||"•")+" "+esc(svcTypeLabel(s.type))
+        + (s.city?" • 📍 "+esc(s.city):"") + (g?" • "+esc(L(g)):"")
+        + (s.rating!=null?" • "+stars(s.rating)+" "+s.rating:"")
+        + (s.address?" • "+esc(s.address):"") + '</div>'
+        + '<div style="margin-top:6px">'+directionsBtn(s,"btn-sm")+callBtn(s)
+        + ' <button class="btn btn-sm" onclick="MG.setBookingTarget(\''+s.id+'\')">📅 '+esc(tb("bookThis"))+'</button></div></div>';
+    }).join("") : '<p class="muted">'+esc(t("svcEmpty"))+'</p>';
+  };
+  ["f-q","f-type","f-gov"].forEach(function(id){ $("#"+id).addEventListener("input", apply); $("#"+id).addEventListener("change", apply); });
+  $("#f-clear").onclick = function(){ $("#f-q").value=""; $("#f-type").value=""; $("#f-gov").value=""; apply(); };
+  apply();
+  bindSuggestInputs();
 }
 
 /* ---------- category / list with filters ---------- */
@@ -1183,14 +1469,14 @@ function renderCategory(catId){
     + '<div id="cat-results" class="place-grid"></div></section></div>';
   $("#view").innerHTML = html;
   const apply = ()=>{
-    const q = ($("#f-q").value||"").toLowerCase();
+    const q = normAr($("#f-q").value||"");
     const gov = $("#f-gov").value;
     const catSel = $("#f-cat").value;
     const priceF = $("#f-price").value;
     const rateF = $("#f-rating").value;
     const sort = $("#f-sort").value;
     let list = places.filter(p=>(catSel==="all"||p.cat===catSel));
-    if(q) list = list.filter(p=>(placeText(p,"name")+" "+L(p.city)+" "+placeText(p,"desc")+" "+(p.name.en||"")).toLowerCase().includes(q));
+    if(q) list = list.filter(p=>normAr(placeText(p,"name")+" "+L(p.city)+" "+placeText(p,"desc")+" "+(p.name.en||"")).indexOf(q)>=0);
     if(gov) list = list.filter(p=>L(p.gov)===gov);
     if(priceF==="free") list = list.filter(p=>p.priceEg===0 || p.priceForeign===0);
     if(priceF!=="any" && priceF!=="free"){
@@ -1231,7 +1517,9 @@ function renderCategory(catId){
     const fc = $("#f-cat"); if(fc) fc.value = "all";
     apply();
   });
+  try{ var g0 = sessionStorage.getItem("mg_gov")||""; sessionStorage.removeItem("mg_gov"); if(g0){ var gs=$("#f-gov"); if(gs) gs.value = g0; } }catch(e){}
   apply();
+  bindSuggestInputs();
 }
 
 /* ---------- place detail ---------- */
@@ -1786,7 +2074,7 @@ function renderTripMap(id, day){
         const isNow = i===nowIdx;
         return '<div class="stop-row'+(isNow?" now":"")+'"><span class="stop-num">'+(i+1)+'</span>'
           + '<div class="stop-info"><b>'+esc(placeText(p,"name"))+'</b><span>'+esc(st.time)+' - '+esc(slotEnd(st.time))+'</span></div>'
-          + (isNow ? '<button class="stop-nav" type="button" onclick="window.open(\''+mapsUrl(p)+'\',\'_blank\')" aria-label="➤">➤</button>'
+          + (isNow && mapsUrl(p) != null ? '<button class="stop-nav" type="button" onclick="window.open(\''+mapsUrl(p)+'\',\'_blank\')" aria-label="➤">➤</button>'
                    : '<span class="stop-clock">◷</span>')
           + '</div>';
       }).join("")
@@ -2391,7 +2679,7 @@ function boot(){
 window.MG_t = k => t(k);
 return {
   boot, setLang, showLangScreen, showNotifications, toggleFav, toggleTripSel: toggleTrip,
-  openCat, searchHome, setRate, submitRating, bookTicket, submitBookingRequest, setBookingTarget, buildPlan, savePlan, delPlan,
+  openCat, searchHome, searchHomeKey, normAr, getSuggestions, setRate, submitRating, bookTicket, submitBookingRequest, setBookingTarget, buildPlan, savePlan, delPlan,
   delTrip, optimizeDay, subscribePlan, submitCheckout, checkoutMethodChanged, toggleAdVideo, botToggle, botStart, botAddToPlanner,
   _bot: ()=>bot, _botConfig: botConfig, _botGenerate: botGeneratePlan, _botPacking: botPackingFor,
   _setAds: (a)=>{ ads = a || []; },

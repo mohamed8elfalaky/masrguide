@@ -419,3 +419,17 @@ table.tickets th{background:var(--brown-2);color:#fff}
 .lock-card p{color:var(--muted,#6b5d4f);font-size:16px;line-height:1.6;margin:0}
 .co-method{display:block;border:2px solid var(--line,#e5dcc8);border-radius:12px;padding:10px 12px;margin:8px 0;cursor:pointer}
 .co-method input{margin-inline-end:6px}
+
+/* ---------- smart search suggestions (2026-11-28) ---------- */
+.sg-box{position:fixed;z-index:90;background:#fffdf8;border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 34px rgba(59,35,20,.28);overflow:auto;max-height:min(60vh,380px);text-align:start}
+.sg-head{padding:8px 12px 4px;font-size:12px;font-weight:800;color:var(--muted)}
+.sg-item{display:flex;align-items:flex-start;gap:10px;padding:9px 12px;cursor:pointer}
+.sg-item.sg-active,.sg-item:hover{background:#f6efe0}
+.sg-ic{flex-shrink:0;font-size:16px;line-height:1.4}
+.sg-tx{display:flex;flex-direction:column;min-width:0}
+.sg-tx b{font-size:15px;color:var(--brown-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sg-tx small{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sg-all{border-top:1px solid var(--line);font-weight:700}
+.sg-all .sg-tx b{color:#7c4a12}
+.sg-empty{padding:12px;color:var(--muted);font-size:14px}
+@media (max-width:700px){ .sg-box{max-height:55vh} }

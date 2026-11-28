@@ -338,9 +338,27 @@ table.tickets th{background:var(--brown-2);color:#fff}
 .foot-small{font-size:12px;color:#b8a88f}
 .toast{position:fixed;bottom:calc(var(--nav-h) + 16px);inset-inline:0;margin:0 auto;width:max-content;max-width:90vw;background:var(--brown-2);color:#fff;padding:12px 20px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.3);z-index:100;font-weight:700;text-align:center}
 
-/* Wide screens keep the mobile layout (centered 480px shell, v2.2): the
-   old desktop expansions (multi-column grids, topnav, hiding the bottom
-   nav) are intentionally removed. */
+/* [hidden] must win over any display rule (same bug class as the admin v1.6 fix). */
+[hidden]{display:none!important}
+
+/* ===== desktop: full-width multi-column grid (>=1024px) =====
+   The v2.2 centered 480px mobile shell stays below 1024px; on wide
+   screens the app uses the full width with multi-column grids. */
+@media (min-width:1024px){
+  #app{max-width:1200px}
+  .bottom-nav{left:0;right:0;transform:none;max-width:none}
+  .bot-fab{inset-inline-end:24px}
+  .bot-panel{inset-inline-end:24px}
+  .toast{max-width:600px}
+  .hero{min-height:420px}
+  .cat-grid{grid-template-columns:repeat(6,1fr)}
+  .cat-photo{height:120px}
+  .place-grid{grid-template-columns:repeat(3,1fr)}
+  .svc-grid{grid-template-columns:1fr 1fr}
+  .gallery{grid-template-columns:repeat(3,1fr)}
+  .info-grid{grid-template-columns:repeat(4,1fr)}
+  .feat-row{grid-auto-columns:minmax(320px,31%)}
+}
 @media (min-width:640px){
   .cat-grid{grid-template-columns:repeat(3,1fr)}
   .cat-photo{height:110px}
@@ -392,3 +410,12 @@ table.tickets th{background:var(--brown-2);color:#fff}
 @keyframes botblink{0%,100%{opacity:.3}50%{opacity:1}}
 @media (min-width:960px){ .bot-fab{bottom:18px} .bot-panel{bottom:84px} }
 @media print{.bot-fab,.bot-panel{display:none!important}}
+
+/* ---------- app lock screen (owner switch) ---------- */
+#lock-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--sand,#e7dcc2)}
+.lock-card{max-width:480px;width:100%;background:#fff;border:2px solid var(--gold,#c9a227);border-radius:24px;padding:36px 28px;text-align:center;box-shadow:0 8px 30px rgba(59,35,20,.15)}
+.lock-logo{font-size:22px;font-weight:900;color:var(--brown-2,#5b3a1e);margin-bottom:14px}
+.lock-card h1{font-size:24px;color:var(--brown-2,#5b3a1e);margin:0 0 10px}
+.lock-card p{color:var(--muted,#6b5d4f);font-size:16px;line-height:1.6;margin:0}
+.co-method{display:block;border:2px solid var(--line,#e5dcc8);border-radius:12px;padding:10px 12px;margin:8px 0;cursor:pointer}
+.co-method input{margin-inline-end:6px}

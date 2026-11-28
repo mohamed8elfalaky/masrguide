@@ -93,6 +93,9 @@ const DEFAULT_SETTINGS = {
   logo: "",
   theme: { gold: "#c9a227", teal: "#0f766e" },
   paymentMode: "free",
+  instapayHandle: "",
+  appLock: {locked:false},
+  paymentMethods: {methods: []},
   sections: { categories: true, featured: true, topRated: true, paywall: true },
   homepage: {
     sections: [
@@ -239,6 +242,9 @@ async function loadFromFirestore(){
       if(byId.payment && byId.payment.mode) base.paymentMode = byId.payment.mode;
       if(byId.bot) base.bot = byId.bot;
       if(byId.booking) base.booking = byId.booking;
+      if(byId.appLock) base.appLock = byId.appLock;
+      if(byId.paymentMethods) base.paymentMethods = byId.paymentMethods;
+      if(byId.payment && byId.payment.instapayHandle !== undefined) base.instapayHandle = byId.payment.instapayHandle;
       settings = base;
     }
     if(rTrans){
@@ -259,6 +265,8 @@ async function loadFromFirestore(){
       });
     }
     applySettings();
+    applyTestSettings();
+    if(appLockState()){ showLockScreen(); return; }
     render();
   }catch(e){ /* keep bundled data */ }
 }
@@ -563,9 +571,31 @@ function callBtn(it){
   return ' <a class="btn btn-ghost btn-sm" href="' + esc(telHref(disp)) + '" onclick="event.stopPropagation()">📞 ' + esc(disp) + '</a>';
 }
 
+/* Real distance formatter: "850 م" / "2.3 كم" (or "m"/"km"). */
+function fmtDistKm(d){
+  if(d == null) return "";
+  if(d < 1) return Math.round(d*1000) + " " + (lang === "ar" ? "م" : "m");
+  return (Math.round(d*10)/10) + " " + (lang === "ar" ? "كم" : "km");
+}
+/* Nearby services: same city AND verified coordinates AND real distance
+   <= 10 km from the place, sorted nearest first. The stored `dist` field
+   was human-entered and often wrong (e.g. "500 م" for a 10.8 km service),
+   so it is no longer used for display or sorting. */
+/* Featured badge: "مميز" only while the site is in free mode; the
+   "مدفوع / paid" wording appears only when payment mode is enabled. */
+function featuredBadge(){
+  return settings.paymentMode === "paid" ? t("featuredPaid") : t("featuredBadge");
+}
 function servicesNear(p){
-  const list = services.filter(s=>s.city===p.city.ar || s.city===p.city.en);
-  return list.slice().sort((a,b)=>parseInt(a.dist||"0")-parseInt(b.dist||"0"));
+  if(p.lat == null || p.lng == null) return [];
+  return services.filter(function(s){
+    if(s.city !== p.city.ar && s.city !== p.city.en) return false;
+    if(s.lat == null || s.lng == null || s.coordsVerified !== "verified") return false;
+    var d = havKm(p, s);
+    if(d == null || d > 10) return false;
+    s._distKm = d;
+    return true;
+  }).sort(function(a,b){ return a._distKm - b._distKm; });
 }
 function routesFor(p){
   return cityRoutes[p.city.ar] || cityRoutes[p.city.en] || cityRoutes["default"] || [];
@@ -963,6 +993,7 @@ function route(){
   if(parts[0]==="favorites") return renderFavorites();
   if(parts[0]==="account") return renderAccount();
   if(parts[0]==="credits") return renderCredits();
+  if(parts[0]==="checkout") return renderCheckout(parts[1]);
   return renderHome();
 }
 window.addEventListener("hashchange", route);
@@ -972,7 +1003,7 @@ function placeCard(p){
   const r = avgRating(p);
   return '<article class="place-card" onclick="location.hash=\'#/place/'+p.id+'\'">'
     + coverHTML(p,"place-cover")
-    + (isFeatured(p)?'<span class="badge-featured">⭐ '+t("featuredPaid")+'</span>':"")
+    + (isFeatured(p)?'<span class="badge-featured">⭐ '+featuredBadge()+'</span>':"")
     + '<span class="badge-free">'+(effPrice(p)!=null ? (effPrice(p)===0 ? t("free") : fmt(effPrice(p))+" "+t("egp")) : t("notAvailable"))+'</span>'
     + '<div class="place-body"><h3>'+esc(placeText(p,"name"))+'</h3>'
     + '<div class="place-meta"><span>📍 '+esc(L(p.city))+' • '+esc(L(p.gov))+'</span>'
@@ -1109,7 +1140,7 @@ function renderHome(){
   observeAds();
 }
 function subscribePlan(id){
-  toast(t("subscribe")+" — "+id);
+  location.hash = "#/checkout/" + id;
 }
 function openCat(id){
   catClicks[id]=(catClicks[id]||0)+1; LS.set("catClicks", catClicks);
@@ -1218,7 +1249,7 @@ function renderPlace(id){
     const items = svcs.filter(s=>s.type===type);
     if(!items.length) return "";
     return '<h3>'+icon+' '+label+'</h3>' + items.map(s=>
-      '<div class="svc-card"><b>'+esc(L(s.name))+'</b><div class="muted small">📍 '+esc(s.dist||"")+(s.rating!=null?' • '+stars(s.rating)+' '+s.rating:"")+' • '+esc(L(s.hours))+(s.address?' • '+esc(s.address):"")+'</div><div style="margin-top:6px">'+directionsBtn(s,"btn-sm")+callBtn(s)+' <button class="btn btn-sm" onclick="MG.setBookingTarget(\''+s.id+'\')">📅 '+esc(tb("bookThis"))+'</button></div></div>'
+      '<div class="svc-card"><b>'+esc(L(s.name))+'</b><div class="muted small">📍 '+esc(fmtDistKm(s._distKm))+(s.rating!=null?' • '+stars(s.rating)+' '+s.rating:"")+' • '+esc(L(s.hours))+(s.address?' • '+esc(s.address):"")+'</div><div style="margin-top:6px">'+directionsBtn(s,"btn-sm")+callBtn(s)+' <button class="btn btn-sm" onclick="MG.setBookingTarget(\''+s.id+'\')">📅 '+esc(tb("bookThis"))+'</button></div></div>'
     ).join("");
   };
   const gallery = ph.length
@@ -1228,12 +1259,12 @@ function renderPlace(id){
     : '<div class="no-photo-box">📷 '+t("noPhoto")+'</div>';
   const placeAds = adsHTML("place", "banner", 1);
   const nearbyAds = adsHTML("nearby", "card", 1);
-  let html = coverHTML(p,"detail-cover")
-    + '<div class="detail-title"><h1>'+esc(placeText(p,"name"))+'</h1><p>📍 '+esc(L(p.city))+' • '+esc(L(p.gov))+' • '+(cat?esc(L(cat.name)):"")+'</p></div>'
+  let html = '<div style="position:relative">' + coverHTML(p,"detail-cover")
+    + '<div class="detail-title"><h1>'+esc(placeText(p,"name"))+'</h1><p>📍 '+esc(L(p.city))+' • '+esc(L(p.gov))+' • '+(cat?esc(L(cat.name)):"")+'</p></div></div>'
     + '<div class="wrap"><div class="detail-body">'
     + '<p><a href="#/home">← '+t("home")+'</a> &nbsp; <a href="#/category/'+p.cat+'">← '+esc(cat?L(cat.name):"")+'</a></p>'
     + (placeAds? '<div class="ad-slot">'+placeAds+'</div>' : "")
-    + (isFeatured(p)?'<p><span class="pill paid">⭐ '+t("featuredPaid")+'</span></p>':"")
+    + (isFeatured(p)?'<p><span class="pill paid">⭐ '+featuredBadge()+'</span></p>':"")
     + '<div class="place-meta">'
     + (r!=null ? '<span class="stars">'+stars(r)+' '+r+'</span><span>('+fmt(totalReviews(p))+' '+t("reviewsCount")+')</span>' : '<span class="muted">'+t("notAvailable")+'</span>')
     + '<span class="price">'+priceLabel(p)+'</span></div>'
@@ -1259,7 +1290,7 @@ function renderPlace(id){
     + (routes.length? routes.map(rt=>'<div class="route-card"><div><span class="route-mode">'+esc(L(rt.mode))+'</span><div class="muted small">'+t("from")+': '+esc(L(rt.from))+' • '+t("time")+': '+esc(L(rt.time))+'</div></div><span class="route-cost">'+esc(rt.cost)+'</span></div>').join("") : '<p class="muted">'+t("notAvailable")+'</p>')
     + '<h2 style="margin-top:18px">🗺 '+t2("nearbyMap")+'</h2><div class="map-shell" id="nearby-map-shell"></div>'
     + '<h2 style="margin-top:18px">📍 '+t("nearby")+'</h2><div class="svc-grid">'
-    + svcBlock("restaurant","🍽",t("restaurants")) + svcBlock("hotel","🏨",t("hotels")) + svcBlock("market","🛒",t("markets")) + svcBlock("pharmacy","💊",t("pharmacies"))
+    + (function(){ var b = svcBlock("restaurant","🍽",t("restaurants")) + svcBlock("hotel","🏨",t("hotels")) + svcBlock("market","🛒",t("markets")) + svcBlock("pharmacy","💊",t("pharmacies")); return b || '<p class="muted">'+esc(t("nearbyEmpty"))+'</p>'; })()
     + '</div>'
     + (nearbyAds? '<div class="ad-slot">'+nearbyAds+'</div>' : "")
     + '<h2 style="margin-top:18px">⭐ '+t("rateIt")+'</h2>'
@@ -2206,10 +2237,136 @@ function botPanelClick(e){
 }
 
 /* ---------- boot ---------- */
+/* ---------- app lock (owner switch in the admin Security section) ----------
+   The lock state lives in Firestore mg_settings/appLock {locked}. The
+   public site reads it at load (bundled default = unlocked, then the
+   remote settings merge in initFirebase) and shows a full-screen
+   "closed / under maintenance" screen instead of the site. The screen
+   re-checks every 60s and reloads automatically when the owner reopens.
+   Test-only seam (Playwright e2e, same pattern as the admin TEST_FB):
+   window.MG_PUBLIC_TEST_SETTINGS = {appLock:{locked:true},
+   payment:{mode:'paid', instapayHandle:'x@instapay'}, paymentMethods:{...}}
+   forces settings without a live Firestore. Never set by the app itself. */
+const DEFAULT_PAY_METHODS = [
+  {id:'instapay', name:{ar:'InstaPay — تحويل يدوي', en:'InstaPay — manual transfer'}, instructions:{ar:'حوّل المبلغ إلى عنوان InstaPay التالي، ثم اضغط "دفعت".', en:'Transfer the amount to the following InstaPay address, then tap "I paid".'}, enabled:false},
+  {id:'cash', name:{ar:'دفع نقدي', en:'Cash payment'}, instructions:{ar:'ادفع نقداً عند الاستلام / في المكان.', en:'Pay in cash on delivery / at the place.'}, enabled:false},
+  {id:'paymob', name:{ar:'Paymob — بطاقة عبر بوابة (لاحقاً)', en:'Paymob — card via gateway (later)'}, instructions:{ar:'تُفعَّل لاحقاً — لا مفاتيح محفوظة.', en:'Enabled later — no keys stored.'}, enabled:false}
+];
+function applyTestSettings(){
+  const ts = window.MG_PUBLIC_TEST_SETTINGS;
+  if(!ts) return;
+  if(ts.payment){
+    if(ts.payment.mode) settings.paymentMode = ts.payment.mode;
+    if(ts.payment.instapayHandle !== undefined) settings.instapayHandle = ts.payment.instapayHandle;
+  }
+  if(ts.paymentMethods) settings.paymentMethods = ts.paymentMethods;
+  if(ts.appLock) settings.appLock = ts.appLock;
+}
+function appLockState(){
+  const ts = window.MG_PUBLIC_TEST_SETTINGS;
+  if(ts && ts.appLock && typeof ts.appLock.locked === 'boolean') return !!ts.appLock.locked;
+  return !!(settings.appLock && settings.appLock.locked);
+}
+let lockPoll = null;
+function showLockScreen(){
+  const ls = document.getElementById("lock-screen");
+  const appEl = document.getElementById("app");
+  const langScreen = document.getElementById("lang-screen");
+  if(ls){
+    ls.hidden = false;
+    ls.dir = (lang === "ar" ? "rtl" : "ltr");
+    ls.innerHTML = '<div class="lock-card"><div class="lock-logo">🇪🇬 MasrGuide</div><h1>' + esc(t("appLockedTitle")) + '</h1><p>' + esc(t("appLockedMsg")) + '</p></div>';
+  }
+  if(appEl) appEl.classList.add("hidden");
+  if(langScreen) langScreen.classList.add("hidden");
+  document.documentElement.lang = lang || "ar";
+  document.documentElement.dir = (lang === "ar" ? "rtl" : "ltr");
+  if(!lockPoll && fdb && fmod){
+    lockPoll = setInterval(async ()=>{
+      try{
+        const { doc, getDoc } = fmod;
+        const snap = await withTimeout(getDoc(doc(fdb, "mg_settings", "appLock")), 8000);
+        if(snap && snap.exists && snap.exists() && snap.data() && snap.data().locked !== true){ location.reload(); }
+      }catch(e){}
+    }, 60000);
+  }
+  return true;
+}
+function hideLockScreen(){
+  const ls = document.getElementById("lock-screen");
+  if(ls){ ls.hidden = true; ls.innerHTML = ""; }
+  if(lockPoll){ clearInterval(lockPoll); lockPoll = null; }
+}
+function checkAppLock(){ return appLockState() ? showLockScreen() : (hideLockScreen(), false); }
+
+/* ---------- stub checkout (no real money) ----------
+   Reached from the paywall "subscribe" button. If payment mode is not
+   paid, or no method is enabled, it only shows a message and sends
+   NOTHING. Otherwise it records ONE mg_orders doc {status:'pending'}
+   (InstaPay: "I paid" after a manual transfer; cash: "confirm order")
+   for the owner to approve (paid) or reject (cancelled) in the admin. */
+function checkoutMethodChanged(){
+  const sel = (document.querySelector('input[name="co-method"]:checked') || {}).value || 'cash';
+  const ip = document.getElementById("co-instapay");
+  if(ip) ip.hidden = (sel !== 'instapay');
+  const btn = document.getElementById("co-submit");
+  if(btn) btn.textContent = sel === 'instapay' ? t("checkoutPaidBtn") : t("checkoutConfirmBtn");
+}
+function submitCheckout(planId){
+  const plan = (subPlans || []).find(p => p.id === planId);
+  const msg = document.getElementById("co-msg");
+  const showMsg = (txt, bad) => { if(msg){ msg.hidden = false; msg.textContent = txt; msg.className = "msg" + (bad ? " err" : ""); } };
+  if(!plan || settings.paymentMode !== "paid"){ showMsg(t("checkoutDisabled"), true); return; }
+  const method = (document.querySelector('input[name="co-method"]:checked') || {}).value || '';
+  const name = ((document.getElementById("co-name") || {}).value || '').trim();
+  const phone = ((document.getElementById("co-phone") || {}).value || '').trim();
+  if(name.length < 2){ showMsg(t("checkoutName") + " — " + t("checkoutFailed"), true); return; }
+  if(phone.replace(/\D/g, '').length < 6){ showMsg(t("checkoutPhone") + " — " + t("checkoutFailed"), true); return; }
+  if(method !== 'instapay' && method !== 'cash'){ showMsg(t("checkoutNoMethods"), true); return; }
+  const order = {planId: plan.id, planName: L(plan.name) || plan.id, amount: (plan.price != null ? plan.price : 0), method, name, phone, status: 'pending', createdAt: Date.now()};
+  fsAdd("mg_orders", order).then(id => {
+    if(!id){ showMsg(t("checkoutFailed"), true); return; }
+    showMsg(t("checkoutSuccess"), false);
+    const btn = document.getElementById("co-submit"); if(btn) btn.disabled = true;
+  });
+}
+function renderCheckout(planId){
+  const plan = (subPlans || []).find(p => p.id === planId);
+  let html = '<div class="wrap"><h1>' + esc(t("checkoutTitle")) + '</h1>';
+  if(settings.paymentMode !== "paid"){
+    html += '<div class="card"><p class="msg err">' + esc(t("checkoutDisabled")) + '</p><p><a class="btn" href="#/home">← ' + esc(t("home")) + '</a></p></div></div>';
+    $("#view").innerHTML = html; return;
+  }
+  if(!plan){
+    html += '<div class="card"><p>' + esc(t("checkoutChoosePlan")) + '</p><p><a class="btn" href="#/home">← ' + esc(t("home")) + '</a></p></div></div>';
+    $("#view").innerHTML = html; return;
+  }
+  const allMethods = (((settings.paymentMethods && settings.paymentMethods.methods) || []).length ? settings.paymentMethods.methods : DEFAULT_PAY_METHODS);
+  const methods = allMethods.filter(m => m.enabled && (m.id === "instapay" || m.id === "cash"));
+  if(!methods.length){
+    html += '<div class="card"><p class="msg err">' + esc(t("checkoutNoMethods")) + '</p><p><a class="btn" href="#/home">← ' + esc(t("home")) + '</a></p></div></div>';
+    $("#view").innerHTML = html; return;
+  }
+  const first = methods[0];
+  const ipMethod = methods.find(m => m.id === 'instapay');
+  html += '<div class="card"><h2>' + esc(L(plan.name) || plan.id) + '</h2><p>' + fmt(plan.price != null ? plan.price : 0) + ' ' + esc(t("egp")) + '</p>'
+    + '<div id="co-methods">' + methods.map(m =>
+      '<label class="co-method"><input type="radio" name="co-method" value="' + esc(m.id) + '"' + (m.id === first.id ? ' checked' : '') + ' onchange="MG.checkoutMethodChanged()"> <b>' + esc(L(m.name) || m.id) + '</b><br><span class="muted">' + esc(L(m.instructions) || '') + '</span></label>').join('') + '</div>'
+    + '<div id="co-instapay" ' + (first.id === 'instapay' ? '' : 'hidden') + '><p>' + esc(L((ipMethod || {}).instructions) || '') + '</p>'
+    + (settings.instapayHandle ? '<p><b>' + esc(t("checkoutInstapayHandle")) + ':</b> <span dir="ltr">' + esc(settings.instapayHandle) + '</span></p>' : '') + '</div>'
+    + '<div class="form-grid"><div><label>' + esc(t("checkoutName")) + '</label><input id="co-name"></div>'
+    + '<div><label>' + esc(t("checkoutPhone")) + '</label><input id="co-phone" dir="ltr"></div></div>'
+    + '<div class="row" style="margin-top:12px"><button class="btn btn-teal" id="co-submit" onclick="MG.submitCheckout(\'' + esc(plan.id) + '\')">' + esc(first.id === 'instapay' ? t("checkoutPaidBtn") : t("checkoutConfirmBtn")) + '</button></div>'
+    + '<p id="co-msg" class="msg" hidden></p></div></div>';
+  $("#view").innerHTML = html;
+}
+
 function render(){ route(); }
 function boot(){
   seedData();
   buildLangButtons();
+  applyTestSettings();
+  if(appLockState()){ showLockScreen(); initFirebase(); return; }
   if(!lang){
     document.documentElement.lang="ar"; document.documentElement.dir="rtl";
     const ls = $("#lang-screen"); if(ls) ls.classList.remove("hidden");
@@ -2235,7 +2392,7 @@ window.MG_t = k => t(k);
 return {
   boot, setLang, showLangScreen, showNotifications, toggleFav, toggleTripSel: toggleTrip,
   openCat, searchHome, setRate, submitRating, bookTicket, submitBookingRequest, setBookingTarget, buildPlan, savePlan, delPlan,
-  delTrip, optimizeDay, subscribePlan, toggleAdVideo, botToggle, botStart, botAddToPlanner,
+  delTrip, optimizeDay, subscribePlan, submitCheckout, checkoutMethodChanged, toggleAdVideo, botToggle, botStart, botAddToPlanner,
   _bot: ()=>bot, _botConfig: botConfig, _botGenerate: botGeneratePlan, _botPacking: botPackingFor,
   _setAds: (a)=>{ ads = a || []; },
   _trips: ()=>listTrips(), _sampleTrip: buildSampleTrip,

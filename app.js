@@ -39,7 +39,18 @@ const EXTRA_I18N = {
   gateRevoked:{ar:'هذا الكود ملغى.',en:'This code was revoked.'},
   gateExpired:{ar:'هذا الكود منتهي الصلاحية.',en:'This code has expired.'},
   gateUsedUp:{ar:'هذا الكود استُنفد أو مستخدم بالفعل.',en:'This code is used up or already consumed.'},
-  gateClosed:{ar:'الموقع مغلق حالياً للمشتركين فقط.',en:'The site is currently closed to subscribers only.'}
+  gateClosed:{ar:'الموقع مغلق حالياً للمشتركين فقط.',en:'The site is currently closed to subscribers only.'},
+  /* [FIX gate-anon-off] honest errors: never show gateUsedUp for a denied
+     write or a failed sign-in. gateNoAuth names the real cause (Anonymous
+     Auth OFF in the console) — a console step only the owner can do. */
+  gateNoAuth:{ar:'تعذّر تسجيل الجلسة: الدخول المجهول (Anonymous) غير مفعّل في لوحة Firebase — فعّله من Authentication ← Sign-in method ثم أعد المحاولة. الكود نفسه صحيح.',en:'Could not record the session: Anonymous sign-in is disabled in the Firebase console — enable it under Authentication → Sign-in method, then try again. The code itself is valid.'},
+  gateError:{ar:'تعذّر التحقق الآن — تحقق من الاتصال وحاول مجدداً.',en:'Could not verify right now — check your connection and try again.'},
+  gateLocalNote:{ar:'ملحوظة: الدخول يعمل حالياً بجلسة محفوظة على هذا الجهاز فقط، لأن الدخول المجهول غير مفعّل في لوحة Firebase.',en:'Note: access currently works with a session stored on this device only, because Anonymous sign-in is disabled in the Firebase console.'},
+  /* [FIX paid-mode] honest empty state + visible paid-mode badge; a plan
+     with a null price or active=false is never shown as purchasable. */
+  plansEmpty:{ar:'لا توجد خطط اشتراك متاحة حالياً — ستظهر هنا فور توفرها.',en:'No subscription plans are available yet — they will appear here as soon as they are published.'},
+  paidModeBadge:{ar:'الوضع المدفوع مفعّل',en:'Paid mode is on'},
+  planNotAvailable:{ar:'هذه الخطة غير متاحة للشراء حالياً.',en:'This plan is not available for purchase right now.'}
 };
 
 /* ---------- i18n ---------- */
@@ -155,6 +166,33 @@ async function gateSha256(str){
   return Array.from(new Uint8Array(buf)).map(b=>('0'+b.toString(16)).slice(-2)).join('');
 }
 function gateEffectiveId(){ return gateUid || gateDeviceId(); }
+/* [FIX gate-anon-off] A Firestore permission-denied error has code
+   'permission-denied' and message 'Missing or insufficient permissions.' */
+function gateIsDenied(e){
+  return !!e && (e.code === 'permission-denied' || /permission|insufficient/i.test(String((e && e.message) || '')));
+}
+/* [FIX gate-anon-off] Device-local gate session, used ONLY when Anonymous
+   Auth is OFF (no signed-in identity, so the rules deny every server-side
+   marker/session write). The code/passcode was already validated read-only
+   against its public doc before this session is granted, and gateCheck()
+   re-validates the code doc on every boot, so an owner revocation still
+   locks the device out. Never a substitute for a server session: the
+   admin cannot see or revoke it, and single-use codes are NOT granted
+   this way (their consumption cannot be recorded — fail closed). */
+const GATE_LOCAL_KEY = 'mg_gate_local';
+function gateReadLocalSession(){
+  try{
+    const raw = localStorage.getItem(GATE_LOCAL_KEY);
+    if(!raw) return null;
+    const s = JSON.parse(raw);
+    if(!s || !s.mode || !s.expiresAt) return null;
+    return s;
+  }catch(e){ return null; }
+}
+function gateSaveLocalSession(mode, codeHash){
+  try{ localStorage.setItem(GATE_LOCAL_KEY, JSON.stringify({ mode, codeHash: codeHash || null, createdAt: Date.now(), expiresAt: Date.now() + 30*86400000 })); }catch(e){}
+}
+function gateClearLocalSession(){ try{ localStorage.removeItem(GATE_LOCAL_KEY); }catch(e){} }
 
 /* ---------- [PATCH stage5d] page-builder: state + feature helpers ---------- */
 let pubHomePage = null;      // published mg_pages 'home' doc, or null
@@ -267,14 +305,21 @@ async function initFirebase(){
 /* ---------- [PATCH stage5d] device-access: gate check + handlers + screens ---------- */
 async function gateCheck(){
   /* 1) Anonymous sign-in (rules-level identity). If Anonymous is OFF in the
-        console this throws — we continue client-side only (localOnly). */
-  try{
-    const authMod = await dynImport('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
-    const auth = authMod.getAuth(); // default app (already initialized in initFirebase)
-    const cred = await authMod.signInAnonymously(auth);
-    gateUid = cred.user.uid; gateAuthed = true;
-    try { localStorage.setItem('mg_device_id', gateUid); } catch(e){}
-  }catch(e){ gateUid = null; gateAuthed = false; gateInfo.localOnly = true; }
+        console this throws — we continue client-side only (localOnly). The
+        sign-in is skipped when already signed in: Firebase keeps the
+        anonymous user across calls in one page session, so re-signing in
+        on every gateCheck would be redundant (and would wipe a uid that a
+        test seam set). The live failure for a disabled provider is the
+        Auth SDK error auth/operation-not-allowed. */
+  if(!gateAuthed){
+    try{
+      const authMod = await dynImport('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
+      const auth = authMod.getAuth(); // default app (already initialized in initFirebase)
+      const cred = await authMod.signInAnonymously(auth);
+      gateUid = cred.user.uid; gateAuthed = true;
+      try { localStorage.setItem('mg_device_id', gateUid); } catch(e){}
+    }catch(e){ gateUid = null; gateAuthed = false; gateInfo.localOnly = true; }
+  }
   const id = gateEffectiveId();
   const { doc, getDoc, setDoc } = fmod;
   /* 2) Register / refresh this device (own doc only; never blocked=true). */
@@ -312,6 +357,7 @@ async function gateCheck(){
     if(accSnap.exists()) mode = accSnap.data().mode || 'public';
   }catch(e){}
   gateInfo.mode = mode;
+  gateInfo.localSession = false; // stale only until a local session opens below
   if(mode === 'public') { gateState = 'open'; return true; }
   /* 5) Valid session? (doc id = device uid; 30-day expiry; revocable) */
   try{
@@ -323,6 +369,28 @@ async function gateCheck(){
       }
     }
   }catch(e){}
+  /* 5b) [FIX gate-anon-off] Device-local session (granted only when
+     Anonymous Auth was OFF and the code/passcode had already validated
+     read-only). The code doc is public-readable, so re-validate it here:
+     a revoked / expired / used-up code drops the local session and the
+     gate comes back. An unreadable doc (offline) keeps the time-boxed
+     session — the read failing is not a revocation. */
+  const ls = gateReadLocalSession();
+  if(ls && ls.expiresAt > Date.now()){
+    let ok = true;
+    if(ls.mode === 'code' && ls.codeHash){
+      try{
+        const cSnap = await getDoc(doc(fdb, 'mg_access_codes', ls.codeHash));
+        if(!cSnap.exists()) ok = false;
+        else{
+          const c = cSnap.data();
+          if(c.revoked === true || (c.expiresAt && c.expiresAt < Date.now()) || (c.maxUses && (c.uses || 0) >= c.maxUses)) ok = false;
+        }
+      }catch(e){ ok = true; }
+    }
+    if(ok){ gateState = 'open'; gateInfo.localSession = true; return true; }
+    gateClearLocalSession();
+  }
   gateState = 'gate'; return false;
 }
 
@@ -339,42 +407,82 @@ async function gateSubmitPasscode(){
   const msg = document.getElementById('gate-msg');
   const val = (input && input.value) || '';
   if(!val){ if(msg) msg.textContent = t('gateEnterCode'); return; }
+  /* Step 1 — read-only validation. mg_settings docs are public-readable
+     (allow read: if true), so the passcode hash check works with NO
+     sign-in at all. */
+  let acc;
   try{
     const { doc, getDoc } = fmod;
     const accSnap = await getDoc(doc(fdb, 'mg_settings', 'access'));
     if(!accSnap.exists()) throw new Error('no-access-doc');
-    const acc = accSnap.data();
-    const hash = await gateSha256((acc.passcodeSalt || '') + val);
-    if(hash !== acc.passcodeHash){ if(msg) msg.textContent = t('gateWrong'); return; }
+    acc = accSnap.data();
+  }catch(e){ if(msg) msg.textContent = t('gateError'); return; }
+  const hash = await gateSha256((acc.passcodeSalt || '') + val);
+  if(hash !== acc.passcodeHash){ if(msg) msg.textContent = t('gateWrong'); return; }
+  /* Step 2 — server session. It needs a signed-in identity; with Anonymous
+     Auth OFF the write is denied by the rules. The passcode itself is
+     VALID (step 1 passed) — grant a device-local session instead of
+     showing the misleading 'wrong code' message the old catch-all showed. */
+  try{
     await gateCreateSession('passcode', null);
-    gateState = 'open'; loadFromFirestore(); // reloads data, then render()
-  }catch(e){ if(msg) msg.textContent = t('gateWrong'); }
+    gateClearLocalSession(); // a server session supersedes any local one
+  }catch(wErr){
+    if(!gateAuthed){ gateSaveLocalSession('passcode', null); gateInfo.localSession = true; }
+    else { if(msg) msg.textContent = t('gateError'); return; }
+  }
+  gateState = 'open'; loadFromFirestore(); // reloads data, then render()
 }
 async function gateSubmitCode(){
   const input = document.getElementById('gate-code');
   const msg = document.getElementById('gate-msg');
   const val = ((input && input.value) || '').trim().toUpperCase();
   if(!val){ if(msg) msg.textContent = t('gateEnterCode'); return; }
+  /* Step 1 — read-only validation. mg_access_codes/{hash} is public-readable
+     (allow get: if true in the published rules), so existence / revoked /
+     expiry / uses can all be checked with NO sign-in at all. A code that
+     fails here gets the message that matches its real state. */
+  let c, hash;
   try{
-    const { doc, getDoc, setDoc } = fmod;
-    const hash = await gateSha256(val);
+    const { doc, getDoc } = fmod;
+    hash = await gateSha256(val);
     const cSnap = await getDoc(doc(fdb, 'mg_access_codes', hash));
     if(!cSnap.exists()){ if(msg) msg.textContent = t('gateWrong'); return; }
-    const c = cSnap.data();
-    if(c.revoked === true){ if(msg) msg.textContent = t('gateRevoked'); return; }
-    if(c.expiresAt && c.expiresAt < Date.now()){ if(msg) msg.textContent = t('gateExpired'); return; }
-    if(c.maxUses && (c.uses || 0) >= c.maxUses){ if(msg) msg.textContent = t('gateUsedUp'); return; }
-    /* marker FIRST (single-use: {hash} — create fails if it already exists;
-       multi-use: {hash}_{uid}), then the session. */
-    const id = gateEffectiveId();
-    const markerId = (c.single === false) ? (hash + '_' + id) : hash;
+    c = cSnap.data();
+  }catch(e){ if(msg) msg.textContent = t('gateError'); return; }
+  if(c.revoked === true){ if(msg) msg.textContent = t('gateRevoked'); return; }
+  if(c.expiresAt && c.expiresAt < Date.now()){ if(msg) msg.textContent = t('gateExpired'); return; }
+  if(c.maxUses && (c.uses || 0) >= c.maxUses){ if(msg) msg.textContent = t('gateUsedUp'); return; }
+  /* Step 2 — server-side marker + session. Both writes REQUIRE a signed-in
+     identity (rules: isSignedIn()); with Anonymous Auth OFF in the console
+     there is none, so the marker write is denied with permission-denied —
+     which the old catch-all misreported as 'used up'. */
+  const id = gateEffectiveId();
+  const markerId = (c.single === false) ? (hash + '_' + id) : hash;
+  try{
+    const { doc, setDoc } = fmod;
     await setDoc(doc(fdb, 'mg_code_uses', markerId), { codeHash: hash, deviceId: id, at: Date.now() });
     await gateCreateSession('code', hash);
-    gateState = 'open'; loadFromFirestore(); // reloads data, then render()
-  }catch(e){
-    /* a failed marker create means the single-use code was already consumed */
-    if(msg) msg.textContent = t('gateUsedUp');
+    gateClearLocalSession(); // a server session supersedes any local one
+  }catch(wErr){
+    if(!gateAuthed){
+      /* The code itself is VALID (step 1 passed) — only the server-side
+         recording is unavailable. A single-use code must NOT open here:
+         its consumption cannot be recorded, so fail closed with the honest
+         reason (gateNoAuth names the console step). A multi-use code opens
+         with a device-local session, re-validated on every boot. */
+      if(c.single !== false){ if(msg) msg.textContent = t('gateNoAuth'); return; }
+      gateSaveLocalSession('code', hash);
+      gateInfo.localSession = true;
+    } else if(c.single !== false && gateIsDenied(wErr)){
+      /* Signed in + single-use: create on an existing marker doc is denied
+         by the rules, so the code was already consumed. 'Used up' is the
+         honest message only in this case. */
+      if(msg) msg.textContent = t('gateUsedUp'); return;
+    } else {
+      if(msg) msg.textContent = t('gateError'); return;
+    }
   }
+  gateState = 'open'; loadFromFirestore(); // reloads data, then render()
 }
 
 function gateScreenHTML(){
@@ -399,6 +507,7 @@ function gateScreenHTML(){
   return '<div class="wrap"><section class="section gate-card"><h2>🔑 ' + esc(L2('الموقع مغلق مؤقتاً', 'The site is currently closed')) + '</h2>'
     + '<p>' + esc(L2('هذا الموقع متاح للمشتركين فقط حالياً. أدخل رمز المرور أو كود الاشتراك للمتابعة.', 'This site is currently available to subscribers only. Enter the passcode or your subscription code to continue.')) + '</p>'
     + form + '<p id="gate-msg" class="msg err"></p>'
+    + (gateInfo.localOnly ? '<p class="muted small">' + esc(t('gateLocalNote')) + '</p>' : '')
     + '<p class="muted small">' + esc(L2('حماية الموقع على موقع ثابت هي «أفضل جهد»: الأكواد تنتهي ويمكن إلغاؤها من الإدارة. لا تشارك كودك مع أحد.', 'Protection on a static site is best-effort: codes expire and can be revoked from the admin panel. Do not share your code with anyone.')) + '</p></section></div>';
 }
 function renderGateScreen(){
@@ -1519,6 +1628,27 @@ function planBannerSVG(){
 function arrowEnd(){
   return document.documentElement.dir==="rtl" ? " ←" : " →";
 }
+/* ---------- [FIX paid-mode] paywall block ----------
+   A plan is purchasable ONLY when it is not deactivated (active !== false)
+   AND it has a real numeric price. A plan with a null price or active=false
+   (e.g. the junk mg_plans doc) is never shown as purchasable, and with no
+   purchasable plan the block says so honestly — it never invents a plan,
+   a price, or an offer. The block renders in paid mode INDEPENDENT of the
+   homepage sections list: the seeded list has no 'paywall' entry, so
+   gating on it hid the whole paid mode (only the featured badge changed). */
+function purchasablePlans(){
+  return (subPlans || []).filter(p => p && p.active !== false && typeof p.price === 'number' && isFinite(p.price) && p.price >= 0);
+}
+function paywallBlockHTML(){
+  const list = purchasablePlans();
+  let h = '<section class="section" id="paywall-block"><div class="paywall-note"><h2>💎 '+t("paywallTitle")+' <span class="pill paid">'+esc(t("paidModeBadge"))+'</span></h2><p>'+t("paywallText")+'</p>';
+  if(list.length){
+    h += '<h3>'+t("plansTitle")+'</h3>' + list.map(pl=>'<div class="plan-card"><b>'+esc(L(pl.name)||pl.id)+'</b> — '+fmt(pl.price)+" "+t("egp")+' <button class="btn btn-sm btn-teal" onclick="MG.subscribePlan(\''+esc(pl.id)+'\')">'+t("subscribe")+'</button></div>').join("");
+  } else {
+    h += '<p class="muted">'+esc(t("plansEmpty"))+'</p>';
+  }
+  return h + '</div></section>';
+}
 function renderHome(){
   const feat = places.filter(isFeatured);
   const rated = places.filter(p=>avgRating(p)!=null).sort((a,b)=>avgRating(b)-avgRating(a)).slice(0,6);
@@ -1551,13 +1681,10 @@ function renderHome(){
   let html = "";
   const seen = {};
   secs.forEach(id=>{ if(P[id] && !seen[id]){ html += P[id]; seen[id]=1; } });
+  /* [FIX paid-mode] the paywall block ALWAYS renders in paid mode,
+     regardless of the homepage sections list (which has no 'paywall'). */
   if(settings.paymentMode==="paid"){
-    const hasPaywall = !settings.homepage || !Array.isArray(settings.homepage.sections) || secs.indexOf("paywall")>=0;
-    if(hasPaywall){
-      html += '<section class="section"><div class="paywall-note"><h2>💎 '+t("paywallTitle")+'</h2><p>'+t("paywallText")+'</p>'
-        + (subPlans.length? '<h3>'+t("plansTitle")+'</h3>'+subPlans.map(pl=>'<div class="plan-card"><b>'+esc(L(pl.name)||pl.id)+'</b> — '+(pl.price!=null?fmt(pl.price)+" "+t("egp"):"")+' <button class="btn btn-sm btn-teal" onclick="MG.subscribePlan(\''+esc(pl.id)+'\')">'+t("subscribe")+'</button></div>').join("") : "")
-        + '</div></section>';
-    }
+    html += paywallBlockHTML();
   }
   const homeAds2 = adsHTML("home", "banner", 2);
   if(homeAds2 && homeAds) html += '<div class="ad-slot">'+homeAds2.split("</div>").slice(1).join("</div>")+'</div>';
@@ -2013,6 +2140,9 @@ function renderPlace(id){
     + '<p><a href="#/home">← '+t("home")+'</a> &nbsp; <a href="#/category/'+p.cat+'">← '+esc(cat?L(cat.name):"")+'</a></p>'
     + (placeAds? '<div class="ad-slot">'+placeAds+'</div>' : "")
     + (isFeatured(p)?'<p><span class="pill paid">⭐ '+featuredBadge()+'</span></p>':"")
+    /* [FIX paid-mode] a featured (= premium) place shows the paywall block
+       in paid mode, so the paid state is visible on the place page too. */
+    + (isFeatured(p) && settings.paymentMode==="paid" ? paywallBlockHTML() : "")
     + '<div class="place-meta">'
     + (r!=null ? '<span class="stars">'+stars(r)+' '+r+'</span><span>('+fmt(totalReviews(p))+' '+t("reviewsCount")+')</span>' : '<span class="muted">'+t("notAvailable")+'</span>')
     + '<span class="price">'+priceLabel(p)+'</span></div>'
@@ -3867,6 +3997,9 @@ function submitCheckout(planId){
   const msg = document.getElementById("co-msg");
   const showMsg = (txt, bad) => { if(msg){ msg.hidden = false; msg.textContent = txt; msg.className = "msg" + (bad ? " err" : ""); } };
   if(!plan || settings.paymentMode !== "paid"){ showMsg(t("checkoutDisabled"), true); return; }
+  /* [FIX paid-mode] a non-purchasable plan (null price / active=false)
+     cannot be ordered even by a direct submit call. */
+  if(!purchasablePlans().some(p => p.id === planId)){ showMsg(t("planNotAvailable"), true); return; }
   const method = (document.querySelector('input[name="co-method"]:checked') || {}).value || '';
   const name = ((document.getElementById("co-name") || {}).value || '').trim();
   const phone = ((document.getElementById("co-phone") || {}).value || '').trim();
@@ -3881,14 +4014,21 @@ function submitCheckout(planId){
   });
 }
 function renderCheckout(planId){
-  const plan = (subPlans || []).find(p => p.id === planId);
+  const rawPlan = (subPlans || []).find(p => p.id === planId);
+  const plan = purchasablePlans().find(p => p.id === planId);
   let html = '<div class="wrap"><h1>' + esc(t("checkoutTitle")) + '</h1>';
   if(settings.paymentMode !== "paid"){
     html += '<div class="card"><p class="msg err">' + esc(t("checkoutDisabled")) + '</p><p><a class="btn" href="#/home">← ' + esc(t("home")) + '</a></p></div></div>';
     $("#view").innerHTML = html; return;
   }
-  if(!plan){
+  if(!rawPlan){
     html += '<div class="card"><p>' + esc(t("checkoutChoosePlan")) + '</p><p><a class="btn" href="#/home">← ' + esc(t("home")) + '</a></p></div></div>';
+    $("#view").innerHTML = html; return;
+  }
+  /* [FIX paid-mode] a plan with a null price or active=false is never
+     purchasable — not even by navigating directly to its checkout URL. */
+  if(!plan){
+    html += '<div class="card"><p class="msg err">' + esc(t("planNotAvailable")) + '</p><p><a class="btn" href="#/home">← ' + esc(t("home")) + '</a></p></div></div>';
     $("#view").innerHTML = html; return;
   }
   const allMethods = (((settings.paymentMethods && settings.paymentMethods.methods) || []).length ? settings.paymentMethods.methods : DEFAULT_PAY_METHODS);
@@ -3976,6 +4116,17 @@ return {
   _gateState: ()=>gateState, _gatePending: ()=>gatePending, _gateInfo: ()=>gateInfo,
   _gateDeviceId: gateDeviceId, _gateParseUA: gateParseUA, _gateSha256: gateSha256,
   _gateCheck: gateCheck, _gateSubmitPasscode: gateSubmitPasscode, _gateSubmitCode: gateSubmitCode,
+  /* [FIX gate-anon-off] test seams: _setGateAuth simulates a successful
+     anonymous sign-in (uid) or none (null); _gateLocalSession reads the
+     device-local session granted when Anonymous Auth is OFF. */
+  _setGateAuth: (uid)=>{ gateUid = uid || null; gateAuthed = !!uid; if(uid) gateInfo.localOnly = false; },
+  _gateLocalSession: gateReadLocalSession,
+  /* [FIX paid-mode] test seams for the paywall block + checkout guards. */
+  _applyTestSettings: applyTestSettings,
+  _setPaymentMode: (m)=>{ settings.paymentMode = m; },
+  _setSubPlans: (p)=>{ subPlans = p || []; },
+  _setHomepage: (hp)=>{ settings.homepage = hp; },
+  _purchasablePlans: purchasablePlans, _paywallBlockHTML: paywallBlockHTML,
   _renderGateScreen: renderGateScreen, _gateScreenHTML: gateScreenHTML,
   _setFdb: (db, mod)=>{ fdb = db; fmod = mod; },
   _featureEnabled: featureEnabled, _pubRenderBlock: pubRenderBlock, _pubRenderBlocks: pubRenderBlocks,

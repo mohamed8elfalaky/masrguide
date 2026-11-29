@@ -6,15 +6,15 @@
    cached. Firebase/Firestore hosts are NEVER intercepted or cached: the
    lock state and all live data always come from the network.
    Bump CACHE on every app-shell release. */
-const CACHE = "masrguide-v2-13";
+const CACHE = "masrguide-v2-14";
 const SHELL = [
   "./", "./index.html",
-  "./styles.css?v=3.4", "./app.js?v=3.9", "./i18n-v2.js?v=3.5",
+  "./styles.css?v=3.5", "./app.js?v=4.0", "./auth.js?v=1.0", "./i18n-v2.js?v=3.5",
   "./data-v2.js?v=3.5", "./nearby-services.js?v=3.2", "./firebase-config.js?v=2.8",
   "./manifest.json",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-512-maskable.png"
 ];
-const SHELL_RE = /(^|\/|\?)(index\.html|app\.js|data-v2\.js|i18n-v2\.js|nearby-services\.js|styles\.css|firebase-config\.js|manifest\.json)(\?|$)/;
+const SHELL_RE = /(^|\/|\?)(index\.html|app\.js|auth\.js|data-v2\.js|i18n-v2\.js|nearby-services\.js|styles\.css|firebase-config\.js|manifest\.json)(\?|$)/;
 
 self.addEventListener("install", (e) => {
   e.waitUntil(

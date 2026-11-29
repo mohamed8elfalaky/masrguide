@@ -50,7 +50,150 @@ const EXTRA_I18N = {
      with a null price or active=false is never shown as purchasable. */
   plansEmpty:{ar:'لا توجد خطط اشتراك متاحة حالياً — ستظهر هنا فور توفرها.',en:'No subscription plans are available yet — they will appear here as soon as they are published.'},
   paidModeBadge:{ar:'الوضع المدفوع مفعّل',en:'Paid mode is on'},
-  planNotAvailable:{ar:'هذه الخطة غير متاحة للشراء حالياً.',en:'This plan is not available for purchase right now.'}
+/* [Update 2] whole-site sign-in gate — EXTRA_I18N keys (ar+en only, au*).
+   Anchor: insert BEFORE the line starting `  planNotAvailable:{ar:` in
+   EXTRA_I18N (public/app.js, NOT i18n-v2.js — EXTRA_I18N lives in app.js).
+   t() falls back to `en` for the other 9 languages. */
+  auTitle:{ar:'تسجيل الدخول إلى MasrGuide',en:'Sign in to MasrGuide'},
+  auSub:{ar:'سجّل الدخول لتصفح الموقع — لا يمكن التصفح كزائر.',en:'Sign in to browse the site — guest browsing is not available.'},
+  auEmail:{ar:'البريد الإلكتروني',en:'Email'},
+  auEmailPh:{ar:'name@example.com',en:'name@example.com'},
+  auPassword:{ar:'كلمة المرور',en:'Password'},
+  auSignIn:{ar:'تسجيل الدخول',en:'Sign in'},
+  auGoogleReal:{ar:'المتابعة عبر Google',en:'Continue with Google'},
+  auRegister:{ar:'إنشاء حساب جديد',en:'Create a new account'},
+  auRealNote:{ar:'تسجيل دخول حقيقي عبر Firebase — يُنشأ حسابك عند التسجيل لأول مرة.',en:'Real sign-in via Firebase — your account is created when you register for the first time.'},
+  auEmailInUse:{ar:'هذا البريد مسجَّل بالفعل — جرّب تسجيل الدخول.',en:'This email is already registered — try signing in.'},
+  auWrongCreds:{ar:'البريد أو كلمة المرور غير صحيحة.',en:'Wrong email or password.'},
+  auAuthFailed:{ar:'تعذّر تسجيل الدخول — حاول مجدداً.',en:'Sign-in failed — try again.'},
+  auBadEmail:{ar:'أدخل بريداً إلكترونياً صحيحاً.',en:'Enter a valid email address.'},
+  auShortPass:{ar:'كلمة المرور 6 أحرف على الأقل.',en:'Password must be at least 6 characters.'},
+  auAccountRow:{ar:'الحساب',en:'Account'},
+  auSignOutBtn:{ar:'تسجيل الخروج',en:'Sign out'},
+  gtTitle:{ar:'إزاي أوصل',en:'How to get there'},
+  gtPageTitle:{ar:'إزاي أوصل',en:'How to get there'},
+  gtBotPlan:{ar:'بجهز خطة',en:"I'm planning a trip"},
+  gtBotGo:{ar:'عايز أروح مكان',en:'I want to go somewhere'},
+  gtBotQMode:{ar:'عايز تجهز خطة ولا تروح مكان؟',en:'Do you want to plan a trip, or go somewhere?'},
+  gtBotQPlace:{ar:'عايز تروح فين؟',en:'Where do you want to go?'},
+  gtBotQGov:{ar:'إنت من محافظة إيه؟',en:'Which governorate are you travelling from?'},
+  gtBotQTown:{ar:'إنت من مدينة / قرية إيه؟',en:'Which town or village are you from?'},
+  gtLoading:{ar:'جارٍ تحميل بيانات الوصول…',en:'Loading travel data…'},
+  gtNoData:{ar:'بيانات الوصول مش متاحة دلوقتي.',en:'Travel data is not available right now.'},
+  gtChooseGov:{ar:'اختار المحافظة اللي هتتحرك منها',en:"Choose the governorate you're travelling from"},
+  gtChooseTown:{ar:'اختار مدينتك / قريتك',en:'Choose your town / village'},
+  gtSearchTown:{ar:'دوّر على مدينتك أو قريتك…',en:'Search for your town or village…'},
+  gtTownUnverified:{ar:'غير مؤكد',en:'Unverified'},
+  gtCapitalOption:{ar:'عاصمة المحافظة',en:'Governorate capital'},
+  gtGovCaveat:{ar:'تصنيف المحافظة تقريبي قرب الحدود — قد تكون المدينة/القرية في محافظة مجاورة',en:'Governorate assignment is approximate near borders — your town or village may be in a neighbouring governorate'},
+  gtChoosePlace:{ar:'اختار المكان اللي عايز تروحه',en:'Choose the place you want to go to'},
+  gtSearchPlace:{ar:'دوّر على مكان…',en:'Search for a place…'},
+  gtFrom:{ar:'من',en:'From'},
+  gtDeparture:{ar:'أقرب نقطة انطلاق',en:'Nearest departure point'},
+  gtCapitalFallback:{ar:'نقطة الانطلاق الاحتياطية: عاصمة المحافظة — لا توجد محطة مسجّلة باسم محدد',en:'Fallback departure point: the governorate capital — no named station is recorded'},
+  gtVerified:{ar:'✓ متحقق',en:'✓ Verified'},
+  gtUnverified:{ar:'غير مؤكد',en:'Unverified'},
+  gtDirectDist:{ar:'مسافة مباشرة (تقريبية)',en:'Straight-line distance (approximate)'},
+  gtDistance:{ar:'المسافة والمدة',en:'Distance and time'},
+  gtFromCapital:{ar:'من عاصمة المحافظة',en:'from the governorate capital'},
+  gtCapitalNote:{ar:'المسافة والمدة من عاصمة المحافظة (OSRM) — موقع مدينتك / قريتك لا يغيّر الرقم',en:'Distance and time are from the governorate capital (OSRM) — your town’s location does not change this figure'},
+  gtApprox:{ar:'تقريبي',en:'approximate'},
+  gtCosts:{ar:'التكلفة التقريبية',en:'Approximate cost'},
+  gtCarFuel:{ar:'عربية (بنزين بس)',en:'Car (fuel only)'},
+  gtBus:{ar:'أوتوبيس بين المحافظات',en:'Intercity bus'},
+  gtMicrobus:{ar:'ميكروباص',en:'Microbus'},
+  gtTrain:{ar:'قطار',en:'Train'},
+  gtParking:{ar:'أقرب موقف',en:'Nearest parking'},
+  gtNoParking:{ar:'لا يوجد موقف مسجّل في الخرائط خلال 5 كم — هذا يعني أنه غير مسجّل، وليس أنه غير موجود',en:'No parking is recorded on the maps within 5 km — that means it is unmapped, not that none exists'},
+  gtFee:{ar:'الرسوم',en:'Fee'},
+  gtCapacity:{ar:'السعة',en:'Capacity'},
+  gtOsmAttr:{ar:'المدن والقرى والمحطات من OpenStreetMap',en:'Towns, villages and stations from OpenStreetMap'},
+  gtOsmLicense:{ar:'رخصة ODbL',en:'ODbL licence'},
+  gtSkip:{ar:'تخطي',en:'Skip'},
+  gtNoHubs:{ar:'لا توجد نقطة انطلاق مسجّلة في محافظتك',en:'No departure point is recorded in your governorate'},
+  gtMoreResults:{ar:'نتائج أكثر — ضيّق البحث',en:'More results — narrow your search'},
+  gtRestart:{ar:'ابدأ من جديد',en:'Start over'},
+  gtFuelBasis:{ar:'بنزين 92 بسعر 22.25 ج/لتر، استهلاك 8 لتر/100 كم، بدون رسوم',en:'92-octane fuel at 22.25 EGP/L, 8 L/100 km, tolls excluded'},
+  gtLocalFaresNote:{ar:'أسعار الأوتوبيس والقطار والميكروباص داخل المحافظة غير مسجّلة في البيانات',en:'Bus, train and microbus fares inside the governorate are not in the data'},
+  gtTaxi:{ar:'تاكسي / أوبر / GT',en:'Taxi / Uber / GT'},
+  gtTaxiBasis:{ar:'تاكسي أبيض (القاهرة): 15 ج فتح عداد تشمل أول كم + 4 ج لكل كم إضافي، بدون انتظار (مصدر: قرار محافظة القاهرة، مارس 2026)',en:'White-taxi estimate (Cairo): 15 EGP flag-fall incl. first km + 4 EGP per extra km, excl. waiting (source: Cairo Governorate decision, Mar 2026)'},
+  gtTaxiNoTariff:{ar:'تاكسي: ؟ — لا توجد تعريفة تاكسي منشورة لهذه المحافظة (تعريفة القاهرة فقط)',en:'Taxi: ? — No published taxi tariff for this governorate (Cairo tariff only)'},
+  gtUberWhy:{ar:'أوبر: ؟ — سعر أوبر غير ثابت — يحدده التطبيق وقت الرحلة، ولا توجد تعريفة أساسية + سعر كم منشورة حاليًا',en:'Uber: ? — Uber price not fixed — set by the app per trip; no current published base fare + per-km tariff'},
+  gtGtWhy:{ar:'GT: ؟ — لا توجد تعرفة منشورة',en:'GT: ? — No published GT tariff found'},
+  mlTitle:{ar:"هتاكل هناك؟",en:"Eating there?"},
+  mlNearPlace:{ar:"قرب {place}",en:"Near {place}"},
+  mlBreakfast:{ar:"فطار",en:"Breakfast"},
+  mlLunch:{ar:"غدا",en:"Lunch"},
+  mlDinner:{ar:"عشا",en:"Dinner"},
+  mlCuisine:{ar:"نوع الأكل",en:"Cuisine"},
+  mlAnyCuisine:{ar:"أي نوع",en:"Any cuisine"},
+  mlNoRestaurant:{ar:"لا يوجد مطعم مسجّل قريب",en:"No restaurant recorded nearby"},
+  mlLoading:{ar:"جارٍ تحميل المطاعم…",en:"Loading restaurants…"},
+  mlNoMatchCuisine:{ar:"لا يوجد مطعم بهذا النوع قريب — الأقرب بشكل عام:",en:"No restaurant of this cuisine nearby — nearest overall:"},
+  mlBotFood:{ar:"عايز أكل قريب من مكان",en:"I want food near a place"},
+  mlBotFoodQ:{ar:"اختار المكان:",en:"Choose the place:"},
+  mlBotFoodTop:{ar:"أقرب ٣ مطاعم:",en:"3 nearest restaurants:"},
+  mlBotFoodNone:{ar:"لا يوجد مطعم مسجّل قريب من هذا المكان.",en:"No restaurant recorded near this place."},
+  mlBotFoodPlan:{ar:"نفس مطعم رحلتك المحفوظة",en:"Same as your saved trip"},
+  mlBotFoodPlanCur:{ar:"مطعم خطتك الحالية",en:"Your current plan's restaurant"},
+  mlLoadFailed:{ar:"تعذّر تحميل المطاعم — تحقق من الاتصال وحاول مرة أخرى.",en:"Could not load restaurants — check your connection and try again."},
+  mlRetry:{ar:"↻ إعادة المحاولة",en:"↻ Retry"},
+  mlFoodMore:{ar:"➕ خيارات أخرى",en:"➕ More options"},
+  mlFoodNoMore:{ar:"لا توجد مطاعم أخرى قريبة مسجّلة.",en:"No more restaurants recorded nearby."},
+  /* [Update 2 item 4 — device location] Food mode asks for GPS right
+     away when the user enters the flow (owner 03:46); get-there asks
+     only on its "use my location" tap. The position stays in the
+     browser (never stored, never sent). */
+  botUseLoc:{ar:"📍 استخدم موقعي",en:"📍 Use my location"},
+  botLocPrompt:{ar:"بالضغط هنا سيطلب المتصفح موقع جهازك ليجد أقرب الأماكن إليك. موقعك يبقى في المتصفح فقط — لا يُحفظ ولا يُرسل لأي مكان.",en:"Tapping here asks the browser for your device location to find the nearest places. Your location stays in the browser only — it is never stored or sent anywhere."},
+  botLocDenied:{ar:"موقع جهازك محظور. فعّل: الإعدادات > الخصوصية والأمان > خدمات الموقع، ثم اضبط Safari (أو الموقع) على «أثناء استخدام التطبيق» أو «اسأل»، ثم أعد تحميل الصفحة. أو اختر المكان يدوياً من القائمة.",en:"Your device location is blocked. Enable: Settings > Privacy & Security > Location Services, then set Safari Websites (or the site) to 'While Using the App' or 'Ask', then reload the page. Or pick the place manually from the list."},
+  botLocUnavailable:{ar:"تعذّر على الجهاز تحديد موقعك. تأكد أن خدمات الموقع مفعّلة، وجرّب في مكان مفتوح أو على Wi-Fi، ثم حاول مرة أخرى. أو اختر المكان يدوياً من القائمة.",en:"The device could not get a position. Check Location Services is on, try outdoors or on Wi-Fi, then try again. Or pick the place manually from the list."},
+  botLocTimeout:{ar:"استغرق تحديد الموقع وقتاً طويلاً. حاول مرة أخرى، أو اختر المكان يدوياً من القائمة.",en:"Getting your location took too long. Try again, or pick the place manually from the list."},
+  botLocInApp:{ar:"يبدو أنك تفتح الصفحة من داخل تطبيق آخر (مثل واتساب) وقد يحظر تحديد الموقع. افتح الرابط في Safari (⋯ أو أيقونة المشاركة، ثم «فتح في Safari») وحاول مرة أخرى.",en:"It looks like you opened this page inside another app (such as WhatsApp), which may block location. Open the link in Safari (⋯ or the share icon, then 'Open in Safari') and try again."},
+  botLocCode:{ar:"(رمز: {n})",en:"(code: {n})"},
+  botLocOutside:{ar:"موقعك الحالي خارج مصر — سأستخدم الاختيار اليدوي بدلاً من ذلك.",en:"Your current location is outside Egypt — I will use the manual pick instead."},
+  botLocUnsupported:{ar:"متصفحك لا يدعم تحديد الموقع — يمكنك اختيار المكان يدوياً من القائمة.",en:"Your browser does not support location — you can pick the place manually from the list."},
+  botLocFrom:{ar:"من موقعك الحالي (تقريبي)",en:"From your current location (approximate)"},
+  botLocAccuracy:{ar:"دقة الموقع: ± {m} م",en:"Location accuracy: ± {m} m"},
+  botLocFoodNear:{ar:"أقرب المطاعم إلى موقعك",en:"Nearest restaurants to your location"},
+  botLocAsking:{ar:"جارٍ تحديد موقعك…",en:"Locating your device…"},
+  botLocApprox:{ar:"الموقع تقريبي",en:"Location approximate"},
+  botLocNoTown:{ar:"تعذّر تحديد أقرب مدينة لموقعك — يمكنك اختيار المحافظة يدوياً.",en:"Could not find the nearest town to your location — you can pick the governorate manually."},
+  botLocDistNote:{ar:"مسافة مباشرة من موقعك (تقريبي) — ليست مسافة قيادة",en:"Straight-line distance from your location (approximate) — not a driving distance"},
+  /* [Update 2 item D] export + data sources (code-only). */
+  exExportJSON:{ar:"⬇ تصدير JSON",en:"⬇ Export JSON"},
+  exPrint:{ar:"🖨 طباعة",en:"🖨 Print"},
+  exExported:{ar:"تم تصدير الرحلة",en:"Trip exported"},
+  exImportBad:{ar:"ملف تصدير غير صالح",en:"Invalid export file"},
+  srcTitle:{ar:"مصادر البيانات",en:"Data sources"},
+  srcNote:{ar:"الأماكن والخدمات من بيانات MasrGuide المجمّعة محليًا؛ المدن والقرى والمحطات والمطاعم من OpenStreetMap (رخصة ODbL)؛ تقدير التاكسي من قرار محافظة القاهرة (مارس 2026) ويُعرض مع مصدره في كل إجابة؛ الأسعار والمواعيد غير المؤكدة تظهر «؟» ولا تُخترع.",en:"Places and services come from MasrGuide’s locally bundled data; towns, villages, stations and restaurants come from OpenStreetMap (ODbL licence); the taxi estimate comes from the Cairo Governorate decision (Mar 2026) and is shown with its source in every answer; unconfirmed prices and hours show “?” and are never invented."},
+  planNotAvailable:{ar:'هذه الخطة غير متاحة للشراء حالياً.',en:'This plan is not available for purchase right now.'},
+  /* [Variety — owner steering 2026-11-29, Regenerate restored 2026-11-29]
+     The button is "إعادة الإنشاء / Regenerate": a REAL new plan — the
+     per-user build counter advances, so the plan differs from the one
+     just shown (checked against the user's history). bdRegenerate exists
+     ONLY here (like bdEditInputs): the shipped i18n-v2.js still carries
+     the old bdCreateAgain label, and t() checks it first, so that key
+     cannot be reused for this button. History: the live site still has
+     this button ("Create again", MG.buildAutoTrip(true), commit
+     433864b); Preview 1 renamed it to "edit inputs" in commit 31a4b61b. */
+  bdRegenerate:{ar:'🔄 إعادة الإنشاء',en:'🔄 Regenerate'},
+  /* [Item 2 — short-outing create-again] Same label for the today + friends
+     results ("🔀 أنشئ مرة أخرى"). NEW key on purpose: t() checks i18n-v2.js
+     first and it still carries the old bdCreateAgain label ("أنشئ رحلة
+     أخرى"), so that key cannot be reused. */
+  tdAgain:{ar:'🔀 أنشئ مرة أخرى',en:'🔀 Create again'},
+  /* [A0 shared variety] a widened plan includes places from nearby
+     categories (not the exact type) — each such place shows its real
+     category next to its name; this note says so once at the top. */
+  bdAdjacentNote:{ar:'تشمل هذه الخطة أماكن من فئات قريبة (الفئة موضحة بجانب كل مكان).',en:'This plan includes places from nearby categories (each place shows its category).'},
+  bdEditInputs:{ar:'عدّل المدخلات',en:'Edit inputs'},
+  /* [Update 2 item A] saved-trip share link (local data only). */
+  shTripShare:{ar:'🔗 مشاركة الرحلة',en:'🔗 Share trip'},
+  shTripCopied:{ar:'تم نسخ رابط الرحلة ✓',en:'Trip link copied ✓'},
+  shTripCopyManual:{ar:'انسخ الرابط يدويًا:',en:'Copy the link manually:'},
+  shTripInvalid:{ar:'رابط مشاركة غير صالح',en:'Invalid share link'},
+  shTripImported:{ar:'تم فتح الرحلة المشتركة',en:'Shared trip opened'}
 };
 
 /* ---------- i18n ---------- */
@@ -98,6 +241,16 @@ let catClicks = LS.get("catClicks", {});
 let bookings = LS.get("bookings", []);
 let plans = LS.get("plans", []);
 let tripSel = new Set(LS.get("tripSel", []));
+let tripSelKeepForBuild = false;
+/* [FIX determinism — owner report, Preview 4] bot handoff flag:
+   botAddToPlanner() sets this so the NEXT build keeps the bot plan's
+   places as seeds (an explicit user action: "add this plan to the
+   planner"). The flag is consumed by buildAutoTrip(), NOT by
+   renderPlanner(): one navigation can fire several hashchange events,
+   and a flag consumed on open would be gone before the build runs.
+   Any other planner open starts with an EMPTY picker — a plan must
+   depend only on its inputs, never on leftover picks from earlier
+   sessions or actions. */
 let editingId = null;
 let _rate = 5;
 let _adSeen = new Set();
@@ -193,6 +346,163 @@ function gateSaveLocalSession(mode, codeHash){
 }
 function gateClearLocalSession(){ try{ localStorage.removeItem(GATE_LOCAL_KEY); }catch(e){} }
 
+/* ---------- [Update 2] whole-site sign-in gate (real auth only) ----------
+   LIVE BUILD — real Firebase Auth via the shared MGAuth module (auth.js),
+   email/password + Google. The gate is ALWAYS ON: there is no test
+   account, no stub/localStorage session and no bypass flag. Signed-in
+   state lives ONLY in memory (authUser) and is set from a real MGAuth
+   result (sign-in, register, Google, or a resumed persisted Firebase
+   session); a page reload re-checks the persisted Firebase session
+   through MGAuth.resumeRealSession() before the gate is shown. The real
+   enforcement is the Firestore rules — this screen alone blocks nothing
+   on the server. Order: lock splash -> access gate -> sign-in gate -> app.
+   The chatbot button (.bot-fab) and mountBot() are NOT touched. */
+let authUser = null; /* {email, provider, uid} — real Firebase user only */
+let authBooted = false; /* true once bootMain() has run its first paint */
+let authReturnHash = '#/home';
+function authSignedIn(){ return !!authUser; }
+function authNeedsGate(){ return !authSignedIn(); }
+function authRememberReturn(){
+  const h = location.hash || '#/home';
+  authReturnHash = (h && h.indexOf('#/') === 0) ? h : '#/home';
+}
+function authAfterSignIn(){
+  const target = authReturnHash || '#/home';
+  if(location.hash !== target) location.hash = target;
+  if(authBooted) route();
+  else bootMain();
+}
+function authRealErrText(err){
+  const code = (err && err.code) || "";
+  if(code === "auth/email-already-in-use") return t("auEmailInUse");
+  if(code === "auth/wrong-password" || code === "auth/user-not-found" || code === "auth/invalid-credential" || code === "auth/invalid-email") return t("auWrongCreds");
+  if(code === "auth/weak-password") return t("auShortPass");
+  if(code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return ""; /* user closed the popup: no error */
+  if(code === "auth/popup-blocked") return t("auAuthFailed");
+  return (err && err.message) ? String(err.message) : t("auAuthFailed");
+}
+function authRealSignedIn(res, provider){
+  /* After a REAL sign-in: record the account, remember the user, then
+     proceed. bootMain re-runs initFirebase() as the real user (it
+     early-returned while signed out), so Firestore loads after sign-in. */
+  const user = res && res.user;
+  if(!user) return;
+  try{
+    if(window.MGAuth) window.MGAuth.upsertAccount({ uid: user.uid, email: user.email, name: user.displayName || "", role: res.admin && res.admin.role, provider: provider });
+  }catch(e){}
+  authUser = { email: user.email, provider: provider || 'email', uid: user.uid };
+  authAfterSignIn();
+  try{ initFirebase().then(function(){ if(gateState === "open"){ render(); } }); }catch(e){}
+}
+function authSignOut(){
+  /* In real mode sign out of Firebase FIRST, then show the gate —
+     otherwise the resume check in renderAuthGateScreen would see the
+     still-signed-in user and sign them straight back in. */
+  const done = function(){
+    authUser = null;
+    renderAuthGateScreen();
+  };
+  try{
+    if(window.MGAuth){ window.MGAuth.signOut().then(done, done); return; }
+  }catch(e){}
+  done();
+}
+function authGateScreenHTML(){
+  return '<div class="lang-screen"><div class="lang-card auth-card">'
+    + '<h1>' + esc(t('auTitle')) + '</h1>'
+    + '<p class="lang-sub">' + esc(t('auSub')) + '</p>'
+    + '<form onsubmit="window.MG_authSubmit();return false;">'
+    + '<label for="auth-email">' + esc(t('auEmail')) + '</label>'
+    + '<input id="auth-email" type="email" dir="ltr" autocomplete="email" placeholder="' + esc(t('auEmailPh')) + '">'
+    + '<label for="auth-pass">' + esc(t('auPassword')) + '</label>'
+    + '<input id="auth-pass" type="password" dir="ltr" autocomplete="current-password" placeholder="••••••">'
+    + '<button class="btn btn-teal" type="submit">' + esc(t('auSignIn')) + '</button>'
+    + '</form>'
+    + '<button class="btn auth-google" type="button" onclick="window.MG_authGoogle()">' + esc(t('auGoogleReal')) + '</button>'
+    + '<button class="btn" type="button" onclick="window.MG_authRegister()">' + esc(t('auRegister')) + '</button>'
+    + '<p id="auth-msg" class="msg err"></p>'
+    + '<p class="muted small auth-note">' + esc(t('auRealNote')) + '</p>'
+    + '</div></div>';
+}
+function renderAuthGateScreen(){
+  /* A redirect result or a persisted Firebase session (page reloaded
+     after a real sign-in) signs the user straight in instead of showing
+     the gate again. */
+  if(window.MGAuth && window.MGAuth.resumeRealSession){
+    window.MGAuth.resumeRealSession().then(function(res){
+      if(res && res.user){ authRealSignedIn(res, 'google'); return; }
+      renderAuthGateScreenInner();
+    }).catch(function(){ renderAuthGateScreenInner(); });
+    return;
+  }
+  renderAuthGateScreenInner();
+}
+function renderAuthGateScreenInner(){
+  authRememberReturn();
+  hideSplash();
+  const v = document.getElementById('view');
+  if(v) v.innerHTML = authGateScreenHTML();
+  /* Same as renderGateScreen: a gated visitor must not reach the bot. */
+  const _fab = document.getElementById('bot-fab'); if(_fab) _fab.remove();
+  const _panel = document.getElementById('bot-panel'); if(_panel) _panel.remove();
+  const _pfab = document.getElementById('plan-fab'); if(_pfab) _pfab.remove();
+  const _pmenu = document.getElementById('plan-menu'); if(_pmenu) _pmenu.remove();
+  const app = document.getElementById('app'); if(app) app.classList.remove('hidden');
+  const ls = document.getElementById('lang-screen'); if(ls) ls.classList.add('hidden');
+  document.documentElement.lang = lang || 'ar';
+  try{ window.scrollTo(0,0); }catch(e){}
+}
+function authSubmit(){
+  const em = document.getElementById('auth-email');
+  const pw = document.getElementById('auth-pass');
+  const msg = document.getElementById('auth-msg');
+  const showErr = (txt)=>{ if(msg) msg.textContent = txt; };
+  const email = ((em && em.value) || '').trim();
+  const pass = ((pw && pw.value) || '');
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ showErr(t('auBadEmail')); return false; }
+  if(pass.length < 6){ showErr(t('auShortPass')); return false; }
+  if(!window.MGAuth){ showErr(t('auAuthFailed')); return false; }
+  /* Real email sign-in via MGAuth (no stub). */
+  showErr('');
+  window.MGAuth.signInWithEmail(email, pass).then(function(res){
+    authRealSignedIn(res, 'email');
+  }).catch(function(err){ showErr(authRealErrText(err)); });
+  return true;
+}
+function authGoogle(){
+  /* Real Google sign-in via MGAuth (popup, redirect fallback). */
+  const msg = document.getElementById('auth-msg');
+  if(!window.MGAuth){ if(msg) msg.textContent = t('auAuthFailed'); return; }
+  window.MGAuth.signInWithGoogle().then(function(res){
+    if(!res || !res.user) return; /* redirect flow: the result arrives on the next load */
+    authRealSignedIn(res, 'google');
+  }).catch(function(err){
+    const txt = authRealErrText(err);
+    if(msg) msg.textContent = txt;
+  });
+}
+function authRegister(){
+  /* Create an account with email + password (MGAuth.signUpWithEmail →
+     createUserWithEmailAndPassword), then the same post-sign-in checks
+     as sign-in: anonymous is never allowed, the admin check runs, a
+     blocked account is denied. The caller upserts the account record. */
+  const em = document.getElementById('auth-email');
+  const pw = document.getElementById('auth-pass');
+  const msg = document.getElementById('auth-msg');
+  const showErr = (txt)=>{ if(msg) msg.textContent = txt; };
+  const email = ((em && em.value) || '').trim();
+  const pass = ((pw && pw.value) || '');
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ showErr(t('auBadEmail')); return false; }
+  if(pass.length < 6){ showErr(t('auShortPass')); return false; }
+  if(!window.MGAuth){ showErr(t('auAuthFailed')); return false; }
+  showErr('');
+  window.MGAuth.signUpWithEmail(email, pass).then(function(res){
+    authRealSignedIn(res, 'email');
+  }).catch(function(err){ showErr(authRealErrText(err)); });
+  return true;
+}
+
+
 /* ---------- [PATCH stage5d] page-builder: state + feature helpers ---------- */
 let pubHomePage = null;      // published mg_pages 'home' doc, or null
 let pubNav = null;           // mg_settings/navigation doc, or null
@@ -275,6 +585,45 @@ function seedData(){
   meta = window.MG_META_V2 || { totalPlaces: places.length, dataUpdated: "" };
 }
 
+/* ---------- Update 2 lazy data (get-there / restaurants / towns) ---------- */
+let update2Promise = null;
+function update2ScriptSrc(file){
+  /* same dir as app.js: derive from the <script> tag that loaded app.js */
+  const s = document.querySelector('script[src*="app.js"]');
+  if(s){ const u = s.getAttribute('src'); const i = u.lastIndexOf('/'); return (i >= 0 ? u.slice(0, i + 1) : '') + file; }
+  return file;
+}
+function loadUpdate2Script(file, globalName){
+  return new Promise((resolve, reject)=>{
+    if(window[globalName]) return resolve();
+    const s = document.createElement('script');
+    s.src = update2ScriptSrc(file);
+    s.onload = ()=>{
+      if(window[globalName]) resolve();
+      else reject(new Error('Update 2 data failed to load: ' + file + ' did not set window.' + globalName));
+    };
+    s.onerror = ()=>reject(new Error('Update 2 data failed to load: ' + file));
+    document.head.appendChild(s);
+  });
+}
+function loadUpdate2Data(){
+  if(update2Promise) return update2Promise;
+  update2Promise = Promise.all([
+    loadUpdate2Script('get-there.js?v=1', 'MG_GETTHERE'),
+    loadUpdate2Script('restaurants.js?v=1', 'MG_RESTAURANTS'),
+    loadUpdate2Script('towns.js?v=1', 'MG_TOWNS')
+  ]).then(()=>{
+    if(!(window.MG_GETTHERE && window.MG_RESTAURANTS && window.MG_TOWNS))
+      throw new Error('Update 2 data failed to load: a bundle did not set its global');
+    return { getThere: window.MG_GETTHERE, restaurants: window.MG_RESTAURANTS, towns: window.MG_TOWNS };
+  }).catch((e)=>{ update2Promise = null; throw e; });
+  return update2Promise;
+}
+function getThereData(){ return window.MG_GETTHERE || null; }
+function restaurantsData(){ return window.MG_RESTAURANTS || null; }
+function townsData(){ return window.MG_TOWNS || null; }
+function update2Loaded(){ return !!(window.MG_GETTHERE && window.MG_RESTAURANTS && window.MG_TOWNS); }
+
 /* ---------- Firebase (modular, dynamic import; never blocks the app) ---------- */
 let fdb = null, fmod = null;
 function dynImport(url){
@@ -293,6 +642,21 @@ function initFirebase(){
   try{
     const cfg = window.MG_FIREBASE_CONFIG;
     if(!cfg || !cfg.apiKey || String(cfg.apiKey).indexOf("PASTE")===0){ gatePending = false; return; }
+    /* [Update 2 item 6] NEVER sign in anonymously and NEVER read Firestore
+       while signed out. Ask MGAuth whether a real user is already signed
+       in (resumeRealSession never creates a user and never signs in
+       anonymously); if not, return early with NO Firebase import at all —
+       the bundled data-v2.js is the data source (617 places). After a real
+       sign-in, authRealSignedIn() re-runs initFirebase(), so this early
+       return must NOT memoize: lockInitPromise is reset to null.
+       lockKnown = true lets boot() proceed to the sign-in gate with
+       bundled data. */
+    let realUser = null;
+    try{
+      const res = (window.MGAuth && window.MGAuth.resumeRealSession) ? await window.MGAuth.resumeRealSession() : null;
+      realUser = res && res.user;
+    }catch(e){ realUser = null; }
+    if(!realUser){ lockInitPromise = null; lockKnown = true; gatePending = false; return; }
     const appMod = await withTimeout(dynImport("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"), 8000);
     const fsMod = await withTimeout(dynImport("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"), 8000);
     const app = (appMod.getApps && appMod.getApps().length) ? appMod.getApp() : appMod.initializeApp(cfg);
@@ -308,22 +672,11 @@ function initFirebase(){
 }
 /* ---------- [PATCH stage5d] device-access: gate check + handlers + screens ---------- */
 async function gateCheck(){
-  /* 1) Anonymous sign-in (rules-level identity). If Anonymous is OFF in the
-        console this throws — we continue client-side only (localOnly). The
-        sign-in is skipped when already signed in: Firebase keeps the
-        anonymous user across calls in one page session, so re-signing in
-        on every gateCheck would be redundant (and would wipe a uid that a
-        test seam set). The live failure for a disabled provider is the
-        Auth SDK error auth/operation-not-allowed. */
-  if(!gateAuthed){
-    try{
-      const authMod = await dynImport('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
-      const auth = authMod.getAuth(); // default app (already initialized in initFirebase)
-      const cred = await authMod.signInAnonymously(auth);
-      gateUid = cred.user.uid; gateAuthed = true;
-      try { localStorage.setItem('mg_device_id', gateUid); } catch(e){}
-    }catch(e){ gateUid = null; gateAuthed = false; gateInfo.localOnly = true; }
-  }
+  /* 1) [Update 2 item 6] NEVER sign in anonymously — the device gate below
+        uses the device id (gateEffectiveId) instead of a Firebase uid; the
+        real user's identity is enforced by MGAuth + the Firestore rules
+        (isMgRealSignedIn), not by this gate. Anonymous Auth stays OFF in
+        the console; a stray anonymous session is denied by the rules. */
   const id = gateEffectiveId();
   const { doc, getDoc, setDoc } = fmod;
   /* 2) Register / refresh this device (own doc only; never blocked=true). */
@@ -796,7 +1149,7 @@ async function loadFromFirestore(){
     hideLockScreen(); /* cached-locked -> unlocked transition (or a no-op) */
     hideSplash();
     render();
-    mountBot(); mountPlanFab(); /* [FIX stage5d-1] re-mount after a successful gate submit */
+    mountBot(); mountPlanFab(); mountGetThereFab(); /* [FIX stage5d-1] re-mount after a successful gate submit */
   }catch(e){ /* keep bundled data */ }
 }
 async function fsAdd(colName, data){
@@ -1473,7 +1826,7 @@ function setLang(l){
   applyI18nStatic();
   applySettings();
   render();
-  mountBot(); mountPlanFab();
+  mountBot(); mountPlanFab(); mountGetThereFab();
   if(bot.open) botStart();
 }
 function applyLang(){
@@ -1511,7 +1864,7 @@ function showNotifications(){
 function navKeyFor(hash){
   if(hash==="#/home" || hash==="" || hash==="#") return "home";
   if(hash.indexOf("#/category")===0 || hash.indexOf("#/place")===0) return "explore";
-  if(hash.indexOf("#/trips")===0 || hash.indexOf("#/trip/")===0 || hash.indexOf("#/planner")===0) return "trips";
+  if(hash.indexOf("#/trips")===0 || hash.indexOf("#/trip/")===0 || hash.indexOf("#/trip-shared")===0 || hash.indexOf("#/planner")===0) return "trips";
   if(hash.indexOf("#/favorites")===0) return "favorites";
   if(hash.indexOf("#/account")===0) return "account";
   if(hash.indexOf("#/services")===0) return "services";
@@ -1529,6 +1882,7 @@ function route(){
      navigation. The brief bundled-content flash in gated modes is the
      documented best-effort tradeoff (see stage5d-report.md). */
   if(gateState !== 'open'){ renderGateScreen(); return; }
+  if(authNeedsGate()){ renderAuthGateScreen(); return; }
   planMenuClose();
   var h = location.hash || "#/home";
   var qi = h.indexOf("?");
@@ -1547,6 +1901,7 @@ function route(){
   });
   document.body.classList.toggle("route-home", h==="#/home" || h==="" || h==="#");
   const parts = h.replace(/^#\//,"").split("/");
+  logEvent("pageview", { route: parts[0] || "home" });
   if(parts[0]==="p") return renderCustomPage(parts[1]);
   if(parts[0]==="planner" && !featureEnabled("planner")){ $("#view").innerHTML = featureOffHTML("planner"); return; }
   if(parts[0]==="trips" && !featureEnabled("trips")){ $("#view").innerHTML = featureOffHTML("trips"); return; }
@@ -1557,6 +1912,7 @@ function route(){
   if(parts[0]==="place") return renderPlace(parts[1]);
   if(parts[0]==="planner") return renderPlanner();
   if(parts[0]==="trips") return renderTrips();
+  if(parts[0]==="trip-shared") return renderSharedTrip(parts[1] || "");
   if(parts[0]==="trip" && parts[2]==="map") return renderTripMap(parts[1], +(parts[3]||1));
   if(parts[0]==="trip" && parts[2]==="edit") return renderTripEdit(parts[1]);
   if(parts[0]==="trip" && parts[2]==="day") return renderTripDay(parts[1], +(parts[3]||1));
@@ -1566,6 +1922,7 @@ function route(){
   if(parts[0]==="credits") return renderCredits();
   if(parts[0]==="checkout") return renderCheckout(parts[1]);
   if(parts[0]==="services") return renderServices();
+  if(parts[0]==="get-there") return renderGetThere(parts[1]);
   if(parts[0]==="today") return renderToday();
   if(parts[0]==="friends"){ friendsFromQuery(hashQuery); return renderFriends(); }
   return renderHome();
@@ -2192,6 +2549,7 @@ function renderPlace(id){
     + '<button class="btn" onclick="MG.bookTicket(\''+p.id+'\')">🎟 '+t("bookTicket")+'</button>'
     + '<button class="heart '+(favs.has(p.id)?"on":"")+'" onclick="MG.toggleFav(\''+p.id+'\')">♥</button>'
     + directionsBtn(p)
+    + ' <a class="btn btn-ghost" href="#/get-there/'+p.id+'">🗺️ '+esc(t("gtTitle"))+'</a>'
     + ((p.lat!=null && p.lng!=null)?' <span class="muted small">📍 '+p.lat+', '+p.lng+'</span>':"")
     + '</div>'
     + gallery
@@ -2270,7 +2628,8 @@ function renderCredits(){
     rows.push({ label: L(c.name), ph });
   });
   let html = '<div class="wrap"><section class="section"><p><a href="#/home">← '+t("home")+'</a></p>'
-    + '<h2>📷 '+t("creditsTitle")+'</h2><p class="muted">'+t("creditsIntro")+'</p>';
+    + '<h2>📷 '+t("creditsTitle")+'</h2><p class="muted">'+t("creditsIntro")+'</p>'
+    + '<h3>'+esc(t("srcTitle"))+'</h3><p class="muted small">'+esc(t("srcNote"))+'</p>';
   if(!rows.length){
     html += '<p class="muted">'+t("creditsNone")+'</p>';
   } else {
@@ -2346,6 +2705,615 @@ function setOutingOverrides(ov){
   settings.bot.outings = ov;
 }
 
+/* ---------- meals (MasrGuide Update 2 Preview 1, worker C) ----------
+   Meals live INSIDE the plan / day view / outing results / bot — there is
+   NO separate meals section or route. Data contract (worker A, already in
+   this file): window.MG_RESTAURANTS = {meta, cuisineList,
+   restaurantsByPlace[]} with loadUpdate2Data() (cached promise) and
+   restaurantsData() (both defined above by worker A — this fragment does
+   NOT redefine them). This fragment is defensive: when neither the data
+   nor the loader exists yet, meals render as "جارٍ تحميل المطاعم…" and
+   fill in when ready; if the load gives up (timeout, see
+   _mealsLoadTimeoutMs) the honest no-restaurant note shows instead, and
+   a late arrival still refreshes the visible view. Nothing ever blocks
+   saving a trip. Restaurant identity comes from the restaurants dataset
+   (osmId), NOT the bundled services.
+   Honesty rules: cuisine / mealTypes / priceLevel are null in the data
+   and stay "?" — never invented. Distance comes from the dataset's
+   distanceM; directions use directionsBtn() (audit rule: no coords ->
+   no button; unverified coords -> name+city search link).
+   Meal record: {meal, placeId, cuisine, restaurant:{name,osmId,lat,lng,
+   distanceM,cuisine,phone}|null, loading}. `cuisine` on the record is the
+   cuisine FILTER the user picked ("any" or a cuisine id). */
+const MEAL_ORDER = ["breakfast", "lunch", "dinner"];
+function mealKey(m){ return m === "breakfast" ? "mlBreakfast" : m === "dinner" ? "mlDinner" : "mlLunch"; }
+function mealIcon(m){ return m === "breakfast" ? "🍳" : m === "dinner" ? "🌙" : "🍽️"; }
+/* Default meals for a short outing, by available time: 2h -> none (the
+   user may opt in); half-day (5h) -> lunch; full day (12h) -> lunch +
+   dinner. Unanswered -> these defaults are applied at save; never blocks. */
+function mealDefaultsFor(timeH){
+  if(timeH >= 12) return ["lunch", "dinner"];
+  if(timeH >= 4) return ["lunch"];
+  return [];
+}
+/* Effective outing meal selection: defaults for the outing time, merged
+   with whatever the user actually touched (ans.meals). */
+function outingMealSel(ans){
+  var sel = {};
+  MEAL_ORDER.forEach(function(m){ sel[m] = { on: false, cuisine: "any" }; });
+  mealDefaultsFor(ans.timeH).forEach(function(m){ sel[m].on = true; });
+  var ov = ans.meals || {};
+  Object.keys(ov).forEach(function(m){
+    if(!sel[m]) return;
+    if(ov[m].on != null) sel[m].on = !!ov[m].on;
+    if(ov[m].cuisine) sel[m].cuisine = ov[m].cuisine;
+  });
+  return sel;
+}
+/* Load-give-up bookkeeping: _mealsGaveUp is set when the loader race
+   times out with no data (so "loading…" never shows forever); it resets
+   the moment data is present. Test seam: _setMealsLoadTimeout(ms). */
+var _mealsLoadTimeoutMs = 8000;
+var _mealsGaveUp = false;
+function setMealsLoadTimeout(ms){ _mealsLoadTimeoutMs = Math.max(0, +ms || 0); }
+/* Resolve the restaurants dataset (worker A's cached loader when it
+   exists, else whatever is already on window). Never rejects and never
+   hangs: the loader race gives up after _mealsLoadTimeoutMs. */
+function mealsEnsure(){
+  var d = restaurantsData();
+  if(d){ _mealsGaveUp = false; return Promise.resolve(d); }
+  try{
+    if(typeof loadUpdate2Data === "function"){
+      var p = loadUpdate2Data();
+      if(p && typeof p.then === "function"){
+        return Promise.race([
+          p.then(function(){ var r = restaurantsData(); if(r) _mealsGaveUp = false; return r; },
+                 /* A fast load FAILURE (script error) is a give-up too:
+                    without this, _mealsGaveUp stayed false and every meals
+                    UI (bot food, outing card, planner rows, bot plan rows)
+                    kept "جارٍ تحميل المطاعم…" forever — the error/retry
+                    only ever appeared on the 8s timeout. Only set it
+                    when the restaurants data is still absent (a towns.js
+                    failure with restaurants.js already loaded is not a
+                    meals failure). */
+                 function(){ if(!restaurantsData()) _mealsGaveUp = true; return null; }),
+          new Promise(function(res){
+            setTimeout(function(){
+              if(!restaurantsData()) _mealsGaveUp = true;
+              res(restaurantsData());
+            }, _mealsLoadTimeoutMs);
+          })
+        ]);
+      }
+    }
+  }catch(e){}
+  return Promise.resolve(null);
+}
+/* Call fn(loaded) when the dataset arrives OR when the load gives up
+   (timeout) — and again if it arrives late, after a give-up. Use for
+   every meals UI refresh so a slow load never leaves a stale screen. */
+function mealsAfterLoad(fn){
+  mealsEnsure().then(function(){ try{ fn(!!restaurantsData()); }catch(e){} });
+  try{
+    if(typeof loadUpdate2Data === "function"){
+      var p = loadUpdate2Data();
+      if(p && typeof p.then === "function")
+        p.then(function(){ if(restaurantsData()){ try{ fn(true); }catch(e){} } }, function(){});
+    }
+  }catch(e){}
+}
+/* Re-render whichever meals UI is currently visible (after a late data
+   arrival, e.g. from a test). Returns true when it re-rendered. */
+function mealsRefreshCurrent(){
+  if(!restaurantsData()) return false;
+  try{
+    var h = String(location.hash || "");
+    if(h.indexOf("#/today") === 0 && todayAns.step >= 3){ renderToday(); return true; }
+    if(h.indexOf("#/friends") === 0 && friendsAns.step >= 3){ renderFriends(); return true; }
+    if(h.indexOf("#/planner") === 0 && window._lastBuilder && window._lastBuilder.ok){
+      buildAutoTripRender(window._lastBuilder); return true;
+    }
+    var m = h.match(/^#\/trip\/([^\/]+)\/day\/(\d+)/);
+    if(m){ renderTripDay(m[1], +m[2]); return true; }
+  }catch(e){}
+  return false;
+}
+/* Name-quality tiers for a restaurant name (used to order candidates:
+   a real Arabic name beats a clear Latin proper name, which beats a
+   vague / descriptive label). Tiers:
+     0 — Arabic-script proper name, e.g. {ar:"مطعم النيل"}.
+     1 — clear proper name in Latin (or another non-Arabic script),
+         e.g. "Sea Gull", "Gad", "Buffalo Burger - Almaza Avenue".
+     2 — vague / descriptive / generic: a description of the food or
+         the price, not a name — e.g. "Very cheap local food (falafel)",
+         "Cheap Fish Restaurant" — or a bare type word, e.g.
+         "Restaurant", "Cafe", "Fish Restaurant", "مطعم".
+   The tier is the BEST (lowest) tier of the ar/en spellings, so the
+   order never depends on the UI language: same data -> same order.
+   Nothing is invented here: a restaurant with a null cuisine stays
+   null ("?" in the UI); only the ORDER of the dataset's own names
+   changes. */
+var MEAL_VAGUE_EN = /\b(cheap|cheapest|very|local food|street food|good food)\b/i;
+var MEAL_VAGUE_AR = /(رخيص|أكل محلي|طعام محلي)/;
+/* Words that only say what kind of place / food it is, never a name:
+   a name made of ONLY these words is a generic label (tier 2). */
+var MEAL_GENERIC_WORDS = { restaurant: 1, cafe: 1, "café": 1, coffee: 1, food: 1, grill: 1, kitchen: 1, shop: 1,
+  fish: 1, falafel: 1, meat: 1, chicken: 1, seafood: 1, pizza: 1, burger: 1, sandwich: 1, kebab: 1, barbecue: 1,
+  oriental: 1, egyptian: 1, arabic: 1, indian: 1, chinese: 1, italian: 1, vegetarian: 1, vegan: 1,
+  "مطعم": 1, "كافيه": 1, "قهوة": 1, "أسماك": 1, "مشويات": 1, "فلافل": 1, "طعمية": 1, "فول": 1, "كشري": 1,
+  "بيتزا": 1, "برجر": 1, "ساندويتش": 1, "فراخ": 1, "لحوم": 1, "دجاج": 1, "حلويات": 1, "عصير": 1, "مخبز": 1 };
+function mealNameTierOne(s){
+  s = String(s == null ? "" : s).trim();
+  if(!s) return 2;
+  var words = s.toLowerCase().split(/[\s\-–—()]+/).filter(Boolean);
+  var generic = words.length > 0 && words.every(function(w){ return !!MEAL_GENERIC_WORDS[w]; });
+  if(generic) return 2;
+  if(/[\u0600-\u06FF]/.test(s)) return MEAL_VAGUE_AR.test(s) ? 2 : 0;
+  return MEAL_VAGUE_EN.test(s) ? 2 : 1;
+}
+function mealNameTier(name){
+  if(!name) return 2;
+  var tAr = mealNameTierOne(name.ar), tEn = mealNameTierOne(name.en);
+  return tAr < tEn ? tAr : tEn;
+}
+/* Normalized brand key for one restaurant name spelling: case-folded,
+   diacritics/punctuation/whitespace stripped, branch/location suffixes
+   removed (after an em/en dash or " - ", a trailing parenthesised
+   location, or a "فرع"/"branch" suffix), Arabic letters unified
+   (أإآ→ا, ة→ه, ى→ي, ؤ→و, ئ→ي, tatweel/diacritics dropped). So
+   "Pizza Hut — Zamalek" and "Pizza Hut — Maadi" normalize to the same
+   key, as do "Buffalo Burger - Almaza Avenue" and "Buffalo Burger". */
+function mealNormBrandOne(s){
+  s = String(s == null ? "" : s);
+  if(!s) return "";
+  s = s.split(/[\u2014\u2013]/)[0];
+  s = s.replace(/\s+-\s+.*$/, "");
+  s = s.replace(/\s*\(.*\)\s*$/, "");
+  s = s.replace(/\s+(?:\u0641\u0631\u0639|branch)\s+.*$/i, "");
+  s = s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  s = s.replace(/[\u064b-\u0652\u0670\u0640]/g, "");
+  s = s.replace(/[\u0623\u0625\u0622]/g, "\u0627").replace(/\u0629/g, "\u0647").replace(/\u0649/g, "\u064a").replace(/\u0624/g, "\u0648").replace(/\u0626/g, "\u064a");
+  s = s.toLowerCase().replace(/&/g, " and ");
+  s = s.replace(/[^a-z0-9\u0600-\u06ff]+/g, " ").trim().replace(/\s+/g, " ");
+  return s;
+}
+/* True when a name spelling is only generic type words ("Restaurant",
+   "مطعم", "Fish Restaurant") — no brand in it, so it must NOT dedupe
+   against other generic-named restaurants. */
+function mealIsGenericSpelling(s){
+  var words = mealNormBrandOne(s).split(" ").filter(Boolean);
+  return words.length > 0 && words.every(function(w){ return !!MEAL_GENERIC_WORDS[w]; });
+}
+/* Canonical brand key for a restaurant record, or null when the name
+   carries no brand (generic-only or missing). The Latin spelling wins
+   when it is a real brand name, else the Arabic spelling — one script's
+   normalization only, no cross-script alias list: in the live data every
+   branch of a chain shares the same Latin spelling (e.g. every
+   "Pizza Hut" record has en "Pizza Hut", whether ar is "بيزا هت" or
+   "Pizza Hut"), so one script is enough to collapse the branches.
+   A brand key identifies the BRAND across a trip, not the branch. */
+function mealBrandKey(r){
+  if(!r || !r.name) return null;
+  var en = mealNormBrandOne(r.name.en), ar = mealNormBrandOne(r.name.ar);
+  var pick = "";
+  if(en && !mealIsGenericSpelling(r.name.en)) pick = en;
+  else if(ar && !mealIsGenericSpelling(r.name.ar)) pick = ar;
+  if(!pick) return null;
+  return pick.replace(/\s+/g, "");
+}
+/* Key identifying one restaurant across a trip: the normalized BRAND
+   when the name carries one — two branches of the same chain (two
+   Pizza Hut records with different osmIds) are one restaurant for
+   variety purposes — else the osmId when present, else the
+   (language-independent) name, so a record without an osmId can still
+   repeat only with itself. */
+function mealRestKey(r){
+  if(!r) return null;
+  var b = mealBrandKey(r);
+  if(b) return "brand:" + b;
+  if(r.osmId) return "osm:" + r.osmId;
+  var n = r.name || {};
+  return "name:" + (n.ar || "") + "|" + (n.en || "");
+}
+function mealRestIsUsed(used, r){
+  if(!used || !r) return false;
+  return !!used[mealRestKey(r)];
+}
+function mealRestMarkUsed(used, r){
+  if(used && r) used[mealRestKey(r)] = true;
+}
+/* Variety-aware pick for one meal: the best restaurant for the place
+   (+ cuisine filter) that has NOT been used yet in this trip/outing.
+   `used` is a plain-object set (mealRestKey -> true) shared across the
+   meals of one trip/outing, in meal order. Order of preference:
+     1. first unused cuisine match (quality tier, then distance);
+     2. first unused restaurant overall — variety beats repeating, and
+        the row shows that restaurant's real cuisine (a cuisine
+        fallback, not a cuisine match);
+     3. the overall best — a repeat is allowed only when every
+        restaurant at the place is already used.
+   Returns {loaded, best, fellBack, varied} mirroring mealRestaurants:
+   fellBack is true only when NO restaurant at the place has the
+   cuisine at all; varied is true when step 2 skipped unused cuisine
+   matches that were all already used. Pure function of (placeId,
+   cuisineId, used, dataset): no randomness, no clock. */
+function mealPickVaried(placeId, cuisineId, used){
+  var pick = mealRestaurants(placeId, cuisineId);
+  if(!pick.best) return { loaded: pick.loaded, best: null, fellBack: false, varied: false };
+  var want = cuisineId && cuisineId !== "any";
+  var matched = want
+    ? pick.list.filter(function(r){ return Array.isArray(r.cuisine) && r.cuisine.indexOf(cuisineId) >= 0; })
+    : pick.list;
+  var i;
+  for(i = 0; i < matched.length; i++)
+    if(!mealRestIsUsed(used, matched[i])) return { loaded: true, best: matched[i], fellBack: false, varied: false };
+  for(i = 0; i < pick.list.length; i++)
+    if(!mealRestIsUsed(used, pick.list[i]))
+      return { loaded: true, best: pick.list[i], fellBack: pick.fellBack, varied: matched.length > 0 };
+  return { loaded: true, best: pick.best, fellBack: pick.fellBack, varied: false };
+}
+/* Pick for one meal and mark it used (for a sequential pass over a
+   trip/outing's meals, in order). Returns the mealPickVaried result. */
+function mealPickVariedUsed(placeId, cuisineId, used){
+  var p = mealPickVaried(placeId, cuisineId, used);
+  if(p.best) mealRestMarkUsed(used, p.best);
+  return p;
+}
+/* Nearest restaurants for a place, optionally filtered by cuisine.
+   Returns {loaded, placeId, list (name-quality tier, then distance),
+   best, matched, fellBack}. `cuisine` in the dataset is a LIST (or
+   null); a restaurant matches only when its list contains the picked
+   cuisine id. When no restaurant has that cuisine, best is the best
+   overall + fellBack. */
+function mealRestaurants(placeId, cuisineId){
+  var data = restaurantsData();
+  if(!data) return { loaded: false, placeId: placeId, list: [], best: null, matched: false, fellBack: false };
+  var entry = null;
+  (data.restaurantsByPlace || []).forEach(function(e){ if(e.placeId === placeId) entry = e; });
+  var list = (entry && entry.restaurants ? entry.restaurants.slice() : []).sort(function(a, b){
+    var ta = mealNameTier(a.name), tb = mealNameTier(b.name);
+    if(ta !== tb) return ta - tb;
+    var da = a.distanceM == null ? 1e9 : a.distanceM, db = b.distanceM == null ? 1e9 : b.distanceM;
+    if(da !== db) return da - db;
+    var oa = String(a.osmId || ""), ob = String(b.osmId || "");
+    return oa < ob ? -1 : oa > ob ? 1 : 0;
+  });
+  var want = cuisineId && cuisineId !== "any";
+  var matched = want ? list.filter(function(r){ return Array.isArray(r.cuisine) && r.cuisine.indexOf(cuisineId) >= 0; }) : list;
+  var best = (matched.length ? matched[0] : list[0]) || null;
+  return { loaded: true, placeId: placeId, list: list, best: best,
+    matched: !!best && (!want || matched.length > 0), fellBack: !!best && want && !matched.length };
+}
+/* Seam: best restaurant record for a place (+ cuisine filter), or null
+   (best = name-quality tier, then distance; nearest overall + note
+   when no cuisine match). */
+function mealsForPlace(placeId, cuisineId){
+  var pick = mealRestaurants(placeId, cuisineId);
+  return pick.best;
+}
+function mealRestaurantRec(r){
+  if(!r) return null;
+  return { name: r.name, osmId: r.osmId, lat: r.lat, lng: r.lng,
+    distanceM: (r.distanceM == null ? null : r.distanceM),
+    cuisine: (r.cuisine == null ? null : r.cuisine), phone: (r.phone || null) };
+}
+function mealCuisineLabel(id){
+  if(!id || id === "any") return t("mlAnyCuisine");
+  var data = restaurantsData();
+  var found = null;
+  (data && data.cuisineList || []).forEach(function(c){ if(c.id === id) found = c; });
+  if(found) return L({ ar: found.labelAr, en: found.labelEn });
+  return id;
+}
+function mealRestName(r){ return L(r.name); }
+function mealCuisineText(r){
+  if(Array.isArray(r.cuisine) && r.cuisine.length)
+    return r.cuisine.map(mealCuisineLabel).join(lang === "ar" ? "، " : ", ");
+  return "?";
+}
+function mealDistText(r){
+  if(r.distanceM == null) return "";
+  return fmtDistKm(r.distanceM / 1000);
+}
+/* Directions for a dataset restaurant (audit rule via directionsBtn:
+   unverified OSM coords -> name+city search link, never raw coords). */
+function mealDirectionsHTML(r, place){
+  if(!r || r.lat == null || r.lng == null) return "";
+  var pseudo = { lat: r.lat, lng: r.lng, name: r.name, city: place ? place.city : "" };
+  return directionsBtn(pseudo, "btn-sm");
+}
+function mealCuisineOptionsHTML(selected){
+  var opts = '<option value="any"' + (selected === "any" ? " selected" : "") + '>' + esc(t("mlAnyCuisine")) + '</option>';
+  var data = restaurantsData();
+  (data && data.cuisineList || []).forEach(function(c){
+    opts += '<option value="' + esc(c.id) + '"' + (selected === c.id ? " selected" : "") + '>'
+      + esc(L({ ar: c.labelAr, en: c.labelEn })) + '</option>';
+  });
+  return opts;
+}
+/* One meal row: label + restaurant (or the honest note) + directions +
+   an optional cuisine select to re-pick (day view). A record still
+   marked loading shows the loading line — unless the load already gave
+   up, in which case the honest no-restaurant note shows instead. */
+function mealRowHTML(mr, opts){
+  opts = opts || {};
+  var place = mr.placeId ? getPlace(mr.placeId) : null;
+  var body;
+  if(mr.loading && !_mealsGaveUp) body = '<span class="muted small">⏳ ' + esc(t("mlLoading")) + '</span>';
+  else if(!mr.restaurant) body = '<span class="muted small">' + esc(t("mlNoRestaurant")) + '</span>';
+  else {
+    var r = mr.restaurant;
+    body = '<b>' + esc(mealRestName(r)) + '</b> <span class="muted small">' + esc(mealCuisineText(r))
+      + (r.distanceM != null ? ' • ' + esc(mealDistText(r)) : '') + '</span> ' + mealDirectionsHTML(r, place);
+  }
+  var sel = "";
+  if(opts.tripId){
+    sel = '<select data-ml-cuisine="' + mr.meal + '" onchange="MG.setMealCuisine(\'' + esc(opts.tripId) + '\', ' + opts.dayNum + ', \'' + mr.meal + '\', this.value)">'
+      + mealCuisineOptionsHTML(mr.cuisine || "any") + '</select>';
+  }
+  return '<div class="ml-row"><span>' + mealIcon(mr.meal) + ' <b>' + esc(t(mealKey(mr.meal))) + '</b></span> '
+    + '<span class="ml-rest-line">' + body + '</span>' + sel + '</div>';
+}
+/* ---------- short outings: meals card on the results screen ---------- */
+function outingMealsHTML(res, source){
+  if(!res || !res.picks || !res.picks.length) return "";
+  var ans = source === "friends" ? friendsAns : todayAns;
+  var place = res.picks[0].place;
+  var sel = outingMealSel(ans);
+  if(!restaurantsData() && typeof loadUpdate2Data === "function"){
+    mealsAfterLoad(function(){
+      if(source === "today" ? todayAns.step >= 3 : friendsAns.step >= 3){
+        if(source === "today") renderToday(); else renderFriends();
+      }
+    });
+  }
+  /* One shared used-set across the card's meal rows (breakfast, lunch,
+     dinner in order): two rows never show the same restaurant when an
+     alternative exists at the place. A0: the restaurants this user was
+     served in recent outings for these answers are already used, so
+     this outing's meals differ from the last ones. */
+  var used = {};
+  try{
+    var exclMeals = varietyRecentMeals(varietyUserId(),
+      source === "friends" ? friendsOutingKey(ans) : todayOutingKey(ans), 3);
+    exclMeals.forEach(function(k){ used[k] = true; });
+  }catch(e){}
+  var rows = MEAL_ORDER.map(function(m){
+    var s = sel[m];
+    var pick = mealPickVariedUsed(place.id, s.cuisine, used);
+    var restLine;
+    if(!pick.loaded && !_mealsGaveUp) restLine = '<div class="ml-rest"><span class="muted small">⏳ ' + esc(t("mlLoading")) + '</span></div>';
+    else if(!pick.best) restLine = '<div class="ml-rest"><span class="muted small">' + esc(t("mlNoRestaurant")) + '</span></div>';
+    else restLine = '<div class="ml-rest"><b>' + esc(mealRestName(pick.best)) + '</b> <span class="muted small">'
+      + esc(mealCuisineText(pick.best)) + (pick.best.distanceM != null ? ' • ' + esc(mealDistText(pick.best)) : '') + '</span> '
+      + mealDirectionsHTML(pick.best, place)
+      + (pick.fellBack ? '<div class="muted small">ℹ️ ' + esc(t("mlNoMatchCuisine")) + '</div>' : '') + '</div>';
+    return '<div class="ml-row"><label><input type="checkbox" data-ml-meal="' + m + '"' + (s.on ? " checked" : "")
+      + ' onchange="MG.mealToggle(\'' + source + '\', \'' + m + '\', this.checked)"> <b>' + mealIcon(m) + ' ' + esc(t(mealKey(m))) + '</b></label> '
+      + '<select data-ml-cuisine="' + m + '" onchange="MG.mealCuisine(\'' + source + '\', \'' + m + '\', this.value)">'
+      + mealCuisineOptionsHTML(s.cuisine) + '</select></div>' + restLine;
+  }).join("");
+  return '<div class="ml-card"><h3>🍽️ ' + esc(t("mlTitle")) + '</h3><p class="muted small">'
+    + esc(t("mlNearPlace").replace("{place}", placeText(place, "name"))) + '</p>' + rows + '</div>';
+}
+function mealToggle(source, meal, checked){
+  var ans = source === "friends" ? friendsAns : todayAns;
+  ans.meals = ans.meals || {};
+  ans.meals[meal] = ans.meals[meal] || {};
+  ans.meals[meal].on = !!checked;
+  if(source === "friends") renderFriends(); else renderToday();
+}
+function mealCuisine(source, meal, val){
+  var ans = source === "friends" ? friendsAns : todayAns;
+  ans.meals = ans.meals || {};
+  ans.meals[meal] = ans.meals[meal] || {};
+  ans.meals[meal].cuisine = val || "any";
+  if(source === "friends") renderFriends(); else renderToday();
+}
+/* Meals for a saved outing: checked meals only (defaults when the user
+   answered nothing). The place is the outing's top pick. */
+function buildOutingMeals(ans, placeId, source){
+  var sel = outingMealSel(ans || {});
+  var data = restaurantsData();
+  var used = {}; /* restaurants already served by an earlier meal of this outing */
+  /* A0: also the restaurants served in recent outings for these answers
+     (same module history as the card above), so a saved outing's meals
+     differ from the last ones. */
+  if(source){
+    try{
+      var exclMeals = varietyRecentMeals(varietyUserId(),
+        source === "friends" ? friendsOutingKey(ans) : todayOutingKey(ans), 3);
+      exclMeals.forEach(function(k){ used[k] = true; });
+    }catch(e){}
+  }
+  return MEAL_ORDER.filter(function(m){ return sel[m].on; }).map(function(m){
+    var p = placeId ? mealPickVariedUsed(placeId, sel[m].cuisine, used) : null;
+    var rec = p && p.best ? p.best : null;
+    return { meal: m, placeId: placeId, cuisine: sel[m].cuisine,
+      restaurant: rec ? mealRestaurantRec(rec) : null, loading: !data };
+  });
+}
+function fillSavedOutingMeals(tr, ans, placeId){
+  mealsAfterLoad(function(loaded){
+    if(!loaded || !tr.days || !tr.days[0]) return;
+    tr.days[0].meals = buildOutingMeals(ans, placeId, tr.source);
+    persistTripMeals(tr);
+  });
+}
+/* ---------- multi-day builder trips: meals per day ---------- */
+function builderMealSlots(daysCount){ return daysCount >= 2 ? ["breakfast", "lunch", "dinner"] : ["lunch"]; }
+function builderDayMealAnchors(dayList){
+  var n = (dayList || []).length;
+  if(!n) return { breakfast: null, lunch: null, dinner: null };
+  return { breakfast: dayList[0], lunch: dayList[Math.floor(n / 2)], dinner: dayList[n - 1] };
+}
+/* Day meals for a built trip: breakfast -> nearest restaurant to the
+   day's first stop, lunch -> midday stop, dinner -> last stop; filtered
+   by the trip's cuisinePref. buildTrip stays synchronous, so this runs
+   AFTER the build (tripFromBuilder / buildAutoTripRender) on whatever
+   data is loaded; while loading, restaurant is null + loading:true. */
+function buildBuilderMeals(res){
+  var data = restaurantsData();
+  var slots = builderMealSlots(res.days);
+  var used = {}; /* restaurants already served anywhere in this trip:
+    day 1 breakfast, lunch, dinner, day 2 breakfast, ... — no repeat
+    while an alternative exists at the anchor's place. A0: the shared
+    variety module also seeds `used` with the restaurants this user was
+    served in recent plans for these inputs (res._mealExclude, set by
+    the generator), so a new plan picks different restaurants. */
+  (res._mealExclude || []).forEach(function(k){ if(k) used[k] = true; });
+  var out = (res.dayLists || []).map(function(list){
+    var anchors = builderDayMealAnchors(list);
+    return slots.map(function(meal){
+      var pid = anchors[meal] || null;
+      var p = pid ? mealPickVariedUsed(pid, res.cuisinePref || "any", used) : null;
+      var rec = p && p.best ? p.best : null;
+      return { meal: meal, placeId: pid, cuisine: res.cuisinePref || "any",
+        restaurant: rec ? mealRestaurantRec(rec) : null, loading: !data };
+    });
+  });
+  return out;
+}
+/* Meal restaurant keys served by a meals array (for the module history).
+   Derived from the served records — never from the builder's `used`
+   set, which was seeded with the excluded keys. Pure: does not mutate
+   its input (buildTrip results must stay byte-identical for the same
+   inputs + seed, even after tripFromBuilder runs). */
+function mealKeysOf(meals){
+  const out = [];
+  (meals || []).forEach(function(day){
+    (day || []).forEach(function(mr){
+      if(mr && mr.restaurant){
+        const k = mealRestKey(mr.restaurant);
+        if(k && out.indexOf(k) < 0) out.push(k);
+      }
+    });
+  });
+  return out;
+}
+function attachTripMeals(tr, res){
+  var byDay = buildBuilderMeals(res);
+  (tr.days || []).forEach(function(d, i){ d.meals = byDay[i] || []; });
+  tr.cuisinePref = res.cuisinePref || "any";
+  return tr;
+}
+function persistTripMeals(tr){
+  var trips = getTrips();
+  var i = trips.findIndex(function(x){ return x.id === tr.id; });
+  if(i >= 0){ trips[i] = tr; saveTrips(trips); }
+}
+/* Fill a SAVED builder trip's meals once the dataset arrives (the trip
+   itself was never blocked on the load). */
+function fillSavedTripMeals(tr, res){
+  mealsAfterLoad(function(loaded){
+    if(!loaded) return;
+    attachTripMeals(tr, res);
+    persistTripMeals(tr);
+  });
+}
+/* Meals rows inside one day of the builder RESULT preview. When the data
+   is loaded the rows compute synchronously; while it loads, the honest
+   loading line shows and buildAutoTripRender re-renders when it lands
+   (or gives up, showing the no-restaurant note). */
+function builderMealsRowHTML(res, di){
+  var data = restaurantsData();
+  var meals = (res._meals && res._meals[di]) || (data ? buildBuilderMeals(res)[di] : null);
+  if(!meals){
+    if(typeof loadUpdate2Data === "function" && !_mealsGaveUp)
+      return '<div class="ml-row"><span class="muted small">⏳ ' + esc(t("mlLoading")) + '</span></div>';
+    return '<div class="ml-row"><span class="muted small">' + esc(t("mlNoRestaurant")) + '</span></div>';
+  }
+  return meals.map(function(mr){ return mealRowHTML(mr, {}); }).join("");
+}
+/* ---------- day view: meals inside the day ---------- */
+/* Derive a day's meals from its stops (builder rules). Used for legacy
+   trips saved before meals existed, and to refresh stale loading meals. */
+function deriveDayMeals(tr, dayNum){
+  var d = tr.days && tr.days[dayNum - 1];
+  if(!d) return [];
+  var ids = (d.stops || []).map(function(s){ return s.placeId; });
+  var slots = builderMealSlots(tr.days.length);
+  var anchors = builderDayMealAnchors(ids);
+  var data = restaurantsData();
+  var used = {}; /* no repeat across this day's meals while an alternative exists */
+  return slots.map(function(meal){
+    var pid = anchors[meal] || null;
+    var p = pid ? mealPickVariedUsed(pid, tr.cuisinePref || "any", used) : null;
+    var rec = p && p.best ? p.best : null;
+    return { meal: meal, placeId: pid, cuisine: tr.cuisinePref || "any",
+      restaurant: rec ? mealRestaurantRec(rec) : null, loading: !data };
+  });
+}
+function dayMealsFor(tr, dayNum){
+  var d = tr.days && tr.days[dayNum - 1];
+  if(!d) return [];
+  if(d.meals) return d.meals;
+  /* Legacy trips saved before meals: derive read-only (never saved here)
+     from the day's stops, same rules as the builder. */
+  return deriveDayMeals(tr, dayNum);
+}
+/* Re-pick every still-loading meal of a saved day from its stored
+   placeId + cuisine filter (used when the dataset arrives after the
+   trip was saved). Returns true when anything changed. */
+function refreshDayMeals(tr, dayNum){
+  var d = tr.days && tr.days[dayNum - 1];
+  if(!d || !d.meals || !d.meals.some(function(m){ return m.loading; })) return false;
+  var data = restaurantsData();
+  var used = {}; /* restaurants the day's settled meals already use */
+  d.meals.forEach(function(mr){ if(!mr.loading && mr.restaurant) mealRestMarkUsed(used, mr.restaurant); });
+  d.meals.forEach(function(mr){
+    if(!mr.loading) return;
+    var p = mr.placeId ? mealPickVariedUsed(mr.placeId, mr.cuisine || "any", used) : null;
+    mr.restaurant = p && p.best ? mealRestaurantRec(p.best) : null;
+    mr.loading = !data;
+  });
+  persistTripMeals(tr);
+  return true;
+}
+function dayMealsHTML(tr, dayNum){
+  var meals = dayMealsFor(tr, dayNum);
+  if(!meals || !meals.length) return "";
+  if(meals.some(function(m){ return m.loading; }) || !restaurantsData()){
+    /* Also refresh when the dataset has not landed yet even though the
+       stored meals are settled (e.g. a shared trip opened in a fresh
+       browser: the cuisine selects render with only "any" and cuisine
+       labels fall back to raw ids until restaurants.js arrives). The
+       re-render makes the reopened day view identical to the creator's. */
+    mealsAfterLoad(function(){
+      refreshDayMeals(tr, dayNum);
+      var h = String(location.hash || "");
+      if(h.indexOf("#/trip/" + tr.id + "/day/" + dayNum) === 0) renderTripDay(tr.id, dayNum);
+    });
+  }
+  return '<div class="ml-day"><h3>🍽️ ' + esc(t("mlTitle")) + '</h3>'
+    + meals.map(function(mr){ return mealRowHTML(mr, { tripId: tr.id, dayNum: dayNum }); }).join("") + '</div>';
+}
+/* Seam: change one meal's cuisine on a saved day (re-picks the nearest
+   restaurant with that cuisine; nearest overall + note when none). */
+function setMealCuisine(tripId, dayNum, meal, cuisineId){
+  var trips = getTrips();
+  var tr = null;
+  trips.forEach(function(x){ if(x.id === tripId) tr = x; });
+  if(!tr) return false;
+  var d = tr.days[dayNum - 1];
+  if(!d) return false;
+  if(!d.meals) d.meals = dayMealsFor(tr, dayNum);
+  var mr = null;
+  d.meals.forEach(function(x){ if(x.meal === meal) mr = x; });
+  if(!mr) return false;
+  /* Skip restaurants the day's OTHER meals already use (a repeat only
+     when no alternative exists at this meal's place). */
+  var used = {};
+  d.meals.forEach(function(x){ if(x.meal !== meal && x.restaurant) mealRestMarkUsed(used, x.restaurant); });
+  var p = mr.placeId ? mealPickVaried(mr.placeId, cuisineId || "any", used) : null;
+  mr.cuisine = cuisineId || "any";
+  mr.restaurant = p && p.best ? mealRestaurantRec(p.best) : null;
+  mr.loading = !restaurantsData();
+  saveTrips(trips);
+  renderTripDay(tripId, dayNum);
+  return true;
+}
+
 /* ---------- "عايز أخرج النهارده" — today outing (2026-11-28) ----------
    Rule-based over the site's own data. ZERO cost: no paid API, no keys,
    no external calls. 3 questions: people -> per-person ticket budget ->
@@ -2411,6 +3379,40 @@ function todayViewFor(p, a){
     nearby: near.map(function(s){ return {id:s.id, name:L(s.name), type:s.type, dist:s._distKm}; }),
     hasCoords: (p.lat!=null && p.lng!=null)};
 }
+/* A0: the outing's input-set key for the shared variety history
+   (answers only — the scope is embedded in the key). */
+function todayOutingKey(a){
+  a = a || todayAns;
+  return varietyHistoryKey("outing-today", [
+    a.people || "2",
+    (a.budgetCap == null || a.budgetCap === Infinity) ? "any" : a.budgetCap,
+    a.gov || "", (a.timeH == null ? 12 : a.timeH)]);
+}
+function friendsOutingKey(a){
+  a = a || friendsAns;
+  return varietyHistoryKey("outing-friends", [
+    a.group || "2",
+    (a.budgetCap == null || a.budgetCap === Infinity) ? "any" : a.budgetCap,
+    (a.interests || []).slice().sort().join(","),
+    a.gov || "", (a.timeH == null ? 12 : a.timeH)]);
+}
+/* The result currently on screen for these answers (cached, so a
+   re-render, a meal toggle, or the save never re-rolls the picks: the
+   user saves exactly what they saw). A new result is generated only
+   when the answers change or the cache is cleared (A5's "create again"
+   button clears it). */
+function todayCurrentResult(){
+  if(todayAns._res && todayAns._resKey === todayOutingKey(todayAns)) return todayAns._res;
+  const r = todayGenerate(todayAns);
+  todayAns._res = r; todayAns._resKey = todayOutingKey(todayAns);
+  return r;
+}
+function friendsCurrentResult(){
+  if(friendsAns._res && friendsAns._resKey === friendsOutingKey(friendsAns)) return friendsAns._res;
+  const r = friendsGenerate(friendsAns);
+  friendsAns._res = r; friendsAns._resKey = friendsOutingKey(friendsAns);
+  return r;
+}
 function todayGenerate(ans){
   var a = {people: ans.people||"2", peopleN: ans.peopleN||2, peopleRange: !!ans.peopleRange,
     budgetCap: (ans.budgetCap==null ? Infinity : ans.budgetCap), gov: ans.gov||"",
@@ -2428,16 +3430,59 @@ function todayGenerate(ans){
     var inGov = cand.filter(function(p){ return p.gov.ar===a.gov || L(p.gov)===a.gov; });
     if(inGov.length >= oc.minGovCandidates) cand = inGov; else relaxedGov = true;
   }
+  /* A0: NO fixed top-3 sort any more. The score (governorate bonus,
+     rating, featured, price, duration fit) is the WEIGHT of a seeded
+     weighted pick from the shared variety module, and the per-user
+     history excludes the places shown in the last N results for these
+     answers. Same answers, new press -> a different 3 places. */
+  var uid = varietyUserId();
+  var key = todayOutingKey(a);
+  var seed = uid + "#outing-today#" + varietyNextCounter(uid, "outing-today");
   var scored = cand.map(function(p){ return {p:p, s:todayScore(p,a,oc)}; });
-  scored.sort(function(x,y){ return y.s-x.s || (avgRating(y.p)||0)-(avgRating(x.p)||0) || (x.p.id<y.p.id?-1:1); });
-  if(!scored.length) return {picks:[], alt:null, relaxedGov:relaxedGov, ans:a};
-  var picks = scored.slice(0,3).map(function(x){ return todayViewFor(x.p, a); });
-  var alt = null, i;
-  for(i=3;i<scored.length;i++){
-    if(scored[i].p.cat !== scored[0].p.cat){ alt = todayViewFor(scored[i].p, a); break; }
+  if(!scored.length) return {picks:[], alt:null, relaxedGov:relaxedGov, ans:a, exhausted:false, seed:seed};
+  var poolIds = scored.map(function(x){ return x.p.id; });
+  var needed = 4; /* 3 picks + the "بديل تاني" alternative */
+  var weightOf = function(x){ return 1 + Math.max(0, x.s); };
+  function drawFrom(list, rng){
+    var picked = varietyWeightedPick(list.map(function(x){ return {item:x.p, weight:weightOf(x)}; }), 3, rng);
+    var rest = list.filter(function(x){ return picked.indexOf(x.p) < 0; });
+    var alt = null;
+    if(rest.length){
+      var diffCat = picked.length ? rest.filter(function(x){ return x.p.cat !== picked[0].cat; }) : [];
+      var altPool = diffCat.length ? diffCat : rest;
+      alt = varietyWeightedPick(altPool.map(function(x){ return {item:x.p, weight:weightOf(x)}; }), 1, rng)[0] || null;
+    }
+    return { picked: picked, alt: alt };
   }
-  if(!alt && scored.length>3) alt = todayViewFor(scored[3].p, a);
-  return {picks:picks, alt:alt, relaxedGov:relaxedGov, ans:a};
+  function shownIds(d){ return d.picked.map(function(p){ return p.id; }).concat(d.alt ? [d.alt.id] : []); }
+  var rot = varietyExcludeLastN(uid, key, poolIds, needed, []);
+  var avail = scored.filter(function(x){ return rot.exclude.indexOf(x.p.id) < 0; });
+  var exhausted = false, draw = null;
+  if(avail.length >= needed){
+    for(var attempt = 0; attempt < BUILDER_MAX_ATTEMPTS; attempt++){
+      var d = drawFrom(avail, varietyRng(attempt === 0 ? seed : seed + ":a" + attempt));
+      draw = d;
+      if(!varietyHasSet(uid, key, shownIds(d))) break;
+    }
+    if(draw && varietyHasSet(uid, key, shownIds(draw))){
+      /* 10 re-seeds still repeat an old set: least-recently shown. */
+      var excl = varietyLeastRecentExclude(uid, key, poolIds, needed, []);
+      var avail2 = scored.filter(function(x){ return excl.indexOf(x.p.id) < 0; });
+      draw = drawFrom(avail2.length ? avail2 : scored, varietyRng(seed + ":fb"));
+      exhausted = true;
+    }
+  } else {
+    /* Rotation cannot fill a fresh set: least-recently shown. */
+    var excl2 = varietyLeastRecentExclude(uid, key, poolIds, needed, []);
+    var avail3 = scored.filter(function(x){ return excl2.indexOf(x.p.id) < 0; });
+    draw = drawFrom(avail3.length ? avail3 : scored, varietyRng(seed + ":fb"));
+    exhausted = true;
+  }
+  if(!draw) draw = drawFrom(scored, varietyRng(seed + ":fb"));
+  var picks = draw.picked.map(function(p){ return todayViewFor(p, a); });
+  var alt = draw.alt ? todayViewFor(draw.alt, a) : null;
+  varietyRecord(uid, key, shownIds(draw), []);
+  return {picks:picks, alt:alt, relaxedGov:relaxedGov, ans:a, exhausted:exhausted, seed:seed};
 }
 function todayGovList(){
   var seen = {}, out = [];
@@ -2513,16 +3558,18 @@ function todayStepHTML(){
   return html;
 }
 function todayResultsHTML(){
-  var res = todayGenerate(todayAns);
+  var res = todayCurrentResult();
   var html = '<div class="wrap"><section class="section"><p><a href="#/home">← '+esc(t("home"))+'</a></p>'
-    + '<h2>🎯 '+esc(outingText("today","results","tdResults"))+'</h2>';
+    + '<h2>🎯 '+esc(outingText("today","results","tdResults"))+'</h2>'
+    + (res.exhausted ? varietyNoteHTML() : '');
   if(!res.picks.length){
     html += '<p class="muted">'+esc(t("tdNoMatch"))+'</p>';
   } else {
     html += res.picks.map(function(v,i){ return todayCardHTML(v, res.ans, "#"+(i+1)); }).join("");
     if(res.alt) html += '<h3 style="margin-top:18px">🔀 '+esc(t("tdAlt"))+'</h3>' + todayCardHTML(res.alt, res.ans, "↪");
+    html += outingMealsHTML(res, "today");
   }
-  var tdActions = res.picks.length ? outingSaveBtnHTML(res, "today") : "";
+  var tdActions = res.picks.length ? outingSaveBtnHTML(res, "today") + '<button class="btn btn-teal" type="button" onclick="MG.todayAgain()">🔀 '+esc(t("tdAgain"))+'</button> ' : "";
   html += '<div style="margin-top:16px">'+tdActions+'<button class="btn btn-ghost" type="button" onclick="MG.todayRestart()">↺ '+esc(t("tdRestart"))+'</button></div></section></div>';
   return html;
 }
@@ -2556,6 +3603,15 @@ function todayShow(){ todayAns.step = 3; renderToday(); }
 function todayBack(){ if(todayAns.step>0){ todayAns.step--; renderToday(); } else { location.hash = "#/home"; } }
 function todayRestart(){
   todayAns = {step:0, people:"2", peopleN:2, peopleRange:false, budgetCap:Infinity, gov:"", timeH:12};
+  renderToday();
+}
+/* [Item 2 — short-outing create-again] Same inputs, a DIFFERENT 3 places:
+   clear only the cached result (the answers stay), so the next render
+   generates anew through the shared variety module (counter advances,
+   history checked, exhausted note when the pool is out). Restart above
+   is unchanged: it starts the questions over from step 0. */
+function todayAgain(){
+  todayAns._res = null; todayAns._resKey = null;
   renderToday();
 }
 
@@ -2618,6 +3674,21 @@ function friendsGenerate(ans){
     budgetCap: (ans.budgetCap==null ? Infinity : ans.budgetCap),
     interests: (ans.interests||[]).slice(), gov: ans.gov||"",
     timeH: (ans.timeH==null ? 12 : ans.timeH)};
+  /* A shared link carries the picks (p/a params, decoded by
+     friendsFromQuery into ans._shared): reopening it renders the
+     EXACT picks that were shared — no counter increment, no history
+     record, no re-roll. A shared outing is a saved outcome, like a
+     shared trip. */
+  if(ans._shared && ans._shared.picks && ans._shared.picks.length){
+    var sp = ans._shared.picks.map(function(id){ return getPlace(id); }).filter(Boolean);
+    var sa = ans._shared.alt ? getPlace(ans._shared.alt) : null;
+    if(sp.length){
+      return { picks: sp.map(function(p){ return friendsViewFor(p, a); }),
+        alt: sa ? friendsViewFor(sa, a) : null,
+        relaxedGov: !!ans._shared.relaxedGov, ans: a, exhausted: false,
+        seed: ans._shared.seed || "" };
+    }
+  }
   function passes(p){
     if(a.interests.length && a.interests.indexOf(p.cat)<0) return false;
     var price = friendsPriceOf(p);
@@ -2631,16 +3702,55 @@ function friendsGenerate(ans){
     var inGov = cand.filter(function(p){ return p.gov.ar===a.gov || L(p.gov)===a.gov; });
     if(inGov.length >= oc.minGovCandidates) cand = inGov; else relaxedGov = true;
   }
+  /* A0: same as today — no fixed top-3 sort. The score is the WEIGHT
+     of a seeded weighted pick, and the per-user history excludes the
+     places shown in the last N results for these answers. */
+  var uid = varietyUserId();
+  var key = friendsOutingKey(a);
+  var seed = uid + "#outing-friends#" + varietyNextCounter(uid, "outing-friends");
   var scored = cand.map(function(p){ return {p:p, s:friendsScore(p,a,oc)}; });
-  scored.sort(function(x,y){ return y.s-x.s || (avgRating(y.p)||0)-(avgRating(x.p)||0) || (x.p.id<y.p.id?-1:1); });
-  if(!scored.length) return {picks:[], alt:null, relaxedGov:relaxedGov, ans:a};
-  var picks = scored.slice(0,3).map(function(x){ return friendsViewFor(x.p, a); });
-  var alt = null, i;
-  for(i=3;i<scored.length;i++){
-    if(scored[i].p.cat !== scored[0].p.cat){ alt = friendsViewFor(scored[i].p, a); break; }
+  if(!scored.length) return {picks:[], alt:null, relaxedGov:relaxedGov, ans:a, exhausted:false, seed:seed};
+  var poolIds = scored.map(function(x){ return x.p.id; });
+  var needed = 4; /* 3 picks + the "بديل تاني" alternative */
+  var weightOf = function(x){ return 1 + Math.max(0, x.s); };
+  function drawFrom(list, rng){
+    var picked = varietyWeightedPick(list.map(function(x){ return {item:x.p, weight:weightOf(x)}; }), 3, rng);
+    var rest = list.filter(function(x){ return picked.indexOf(x.p) < 0; });
+    var alt = null;
+    if(rest.length){
+      var diffCat = picked.length ? rest.filter(function(x){ return x.p.cat !== picked[0].cat; }) : [];
+      var altPool = diffCat.length ? diffCat : rest;
+      alt = varietyWeightedPick(altPool.map(function(x){ return {item:x.p, weight:weightOf(x)}; }), 1, rng)[0] || null;
+    }
+    return { picked: picked, alt: alt };
   }
-  if(!alt && scored.length>3) alt = friendsViewFor(scored[3].p, a);
-  return {picks:picks, alt:alt, relaxedGov:relaxedGov, ans:a};
+  function shownIds(d){ return d.picked.map(function(p){ return p.id; }).concat(d.alt ? [d.alt.id] : []); }
+  var rot = varietyExcludeLastN(uid, key, poolIds, needed, []);
+  var avail = scored.filter(function(x){ return rot.exclude.indexOf(x.p.id) < 0; });
+  var exhausted = false, draw = null;
+  if(avail.length >= needed){
+    for(var attempt = 0; attempt < BUILDER_MAX_ATTEMPTS; attempt++){
+      var d = drawFrom(avail, varietyRng(attempt === 0 ? seed : seed + ":a" + attempt));
+      draw = d;
+      if(!varietyHasSet(uid, key, shownIds(d))) break;
+    }
+    if(draw && varietyHasSet(uid, key, shownIds(draw))){
+      var excl = varietyLeastRecentExclude(uid, key, poolIds, needed, []);
+      var avail2 = scored.filter(function(x){ return excl.indexOf(x.p.id) < 0; });
+      draw = drawFrom(avail2.length ? avail2 : scored, varietyRng(seed + ":fb"));
+      exhausted = true;
+    }
+  } else {
+    var excl2 = varietyLeastRecentExclude(uid, key, poolIds, needed, []);
+    var avail3 = scored.filter(function(x){ return excl2.indexOf(x.p.id) < 0; });
+    draw = drawFrom(avail3.length ? avail3 : scored, varietyRng(seed + ":fb"));
+    exhausted = true;
+  }
+  if(!draw) draw = drawFrom(scored, varietyRng(seed + ":fb"));
+  var picks = draw.picked.map(function(p){ return friendsViewFor(p, a); });
+  var alt = draw.alt ? friendsViewFor(draw.alt, a) : null;
+  varietyRecord(uid, key, shownIds(draw), []);
+  return {picks:picks, alt:alt, relaxedGov:relaxedGov, ans:a, exhausted:exhausted, seed:seed};
 }
 function friendsCostHTML(v, a){
   if(v.price==null) return '<b>'+esc(t("tdCost"))+':</b> '+esc(t("tdCostUnknown"));
@@ -2707,18 +3817,20 @@ function friendsStepHTML(){
   return html;
 }
 function friendsResultsHTML(){
-  var res = friendsGenerate(friendsAns);
+  var res = friendsCurrentResult();
   var html = '<div class="wrap"><section class="section"><p><a href="#/home">← '+esc(t("home"))+'</a></p>'
-    + '<h2>👥 '+esc(outingText("friends","results","foResults"))+'</h2>';
+    + '<h2>👥 '+esc(outingText("friends","results","foResults"))+'</h2>'
+    + (res.exhausted ? varietyNoteHTML() : '');
   if(!res.picks.length){
     html += '<p class="muted">'+esc(t("foNoMatch"))+'</p>';
   } else {
     html += res.picks.map(function(v,i){ return friendsCardHTML(v, res.ans, "#"+(i+1)); }).join("");
     if(res.alt) html += '<h3 style="margin-top:18px">🔀 '+esc(t("tdAlt"))+'</h3>' + friendsCardHTML(res.alt, res.ans, "↪");
+    html += outingMealsHTML(res, "friends");
   }
   var actions = '<button class="btn btn-ghost" type="button" onclick="MG.friendsRestart()">↺ '+esc(t("tdRestart"))+'</button>';
   if(res.picks.length) actions = '<button class="btn" type="button" onclick="MG.friendsShare()">🔗 '+esc(t("shShare"))+'</button> ' + actions;
-  if(res.picks.length) actions = outingSaveBtnHTML(res, "friends") + actions;
+  if(res.picks.length) actions = outingSaveBtnHTML(res, "friends") + '<button class="btn btn-teal" type="button" onclick="MG.friendsAgain()">🔀 '+esc(t("tdAgain"))+'</button> ' + actions;
   html += '<div style="margin-top:16px">'+actions+'</div><p id="sh-msg" class="muted small" aria-live="polite"></p></section></div>';
   return html;
 }
@@ -2733,6 +3845,7 @@ function friendsGo(){
   renderFriends();
 }
 function friendsSet(field, value){
+  friendsAns._shared = null; /* answers changed: shared picks no longer apply */
   if(field==="group"){
     friendsAns.group = value;
     friendsAns.groupN = value==="2"?2 : value==="35"?4 : value==="610"?8 : 12;
@@ -2747,8 +3860,9 @@ function friendsSet(field, value){
   }
   renderFriends();
 }
-function friendsGov(v){ friendsAns.gov = v||""; }
+function friendsGov(v){ friendsAns.gov = v||""; friendsAns._shared = null; }
 function friendsToggleInterest(id){
+  friendsAns._shared = null; /* answers changed: shared picks no longer apply */
   if(id===""){ friendsAns.interests = []; }
   else {
     var i = friendsAns.interests.indexOf(id);
@@ -2762,12 +3876,23 @@ function friendsRestart(){
   friendsAns = {step:0, group:"2", groupN:2, groupRange:false, budgetCap:Infinity, interests:[], gov:"", timeH:12};
   renderFriends();
 }
+/* [Item 2 — short-outing create-again] Same inputs, a DIFFERENT 3 places:
+   clear the cached result AND any shared-link picks (_shared would make
+   friendsGenerate return the shared picks verbatim), so the next render
+   generates anew through the shared variety module. */
+function friendsAgain(){
+  friendsAns._res = null; friendsAns._resKey = null; friendsAns._shared = null;
+  renderFriends();
+}
 
 /* ---------- friends outing: shareable link (sh*) ----------
-   URL format: #/friends?g=<group>&b=<budget|any>&i=<cat,cat>&gov=<ar name>&t=<hours>
+   URL format: #/friends?g=<group>&b=<budget|any>&i=<cat,cat>&gov=<ar name>&t=<hours>&p=<pick ids>&a=<alt id>&r=1
    g: "2"|"35"|"610"|"10"; b: 0|500|1500|5000|"any"; i: comma-separated
    category ids (validated against categories); gov: Arabic governorate
-   name (URL-encoded); t: 2|5|12. friendsFromQuery() decodes a shared link
+   name (URL-encoded); t: 2|5|12. p/a: the pick ids + alt id ON SCREEN
+   (added by friendsShareURL from the cached current result), so a
+   shared link reopens the EXACT outing — like a shared trip; r=1 when
+   the governorate filter was relaxed. friendsFromQuery() decodes a shared link
    into friendsAns (step 3 = results) — called from route() only, so the
    interactive question flow is never disturbed. friendsShare() tries
    navigator.share first, then clipboard copy, then a legacy execCommand
@@ -2791,6 +3916,21 @@ function friendsFromQuery(q){
   }
   if(q.gov!=null && q.gov!=="") friendsAns.gov = q.gov;
   if(q.t!=null && ["2","5","12"].indexOf(q.t)>=0) friendsAns.timeH = +q.t;
+  /* Shared picks (p = pick ids, a = alt id, r = relaxed-gov flag):
+     a link that carries them reopens the EXACT outing that was
+     shared. Unknown ids are dropped; with no valid pick the link
+     behaves like an answers-only link (fresh generate). */
+  var shared = null;
+  if(q.p != null && q.p !== ""){
+    var pids = q.p.split(",").map(function(s){ return s.trim(); })
+      .filter(function(id){ return id && getPlace(id); });
+    if(pids.length){
+      shared = { picks: pids, alt: null, relaxedGov: q.r === "1" };
+      if(q.a != null && q.a !== "" && getPlace(q.a)) shared.alt = q.a;
+    }
+  }
+  friendsAns._shared = shared;
+  friendsAns._res = null; friendsAns._resKey = null;
   friendsAns.step = 3;
   return true;
 }
@@ -2801,6 +3941,15 @@ function friendsShareURL(){
   if(friendsAns.interests.length) p.set("i", friendsAns.interests.join(","));
   if(friendsAns.gov) p.set("gov", friendsAns.gov);
   p.set("t", String(friendsAns.timeH));
+  /* The picks that are on screen (the cached current result): a shared
+     link reopens the EXACT outing, like a shared trip. No cached result
+     (e.g. the link is built before the results exist) -> answers only. */
+  var cur = (friendsAns._res && friendsAns._resKey === friendsOutingKey(friendsAns)) ? friendsAns._res : null;
+  if(cur && cur.picks && cur.picks.length){
+    p.set("p", cur.picks.map(function(v){ return v.place.id; }).join(","));
+    if(cur.alt) p.set("a", cur.alt.place.id);
+    if(cur.relaxedGov) p.set("r", "1");
+  }
   return location.href.split("#")[0] + "#/friends?" + p.toString();
 }
 function friendsShareText(res){
@@ -2815,7 +3964,10 @@ function friendsShareText(res){
   return lines.join("\n");
 }
 function friendsShare(){
-  var res = friendsGenerate(friendsAns);
+  /* The share text must describe the picks ON SCREEN (the cached
+     current result), not a fresh generate — a direct generate here
+     would advance the counter and could describe different picks. */
+  var res = friendsCurrentResult();
   if(!res.picks.length) return Promise.resolve(false);
   var url = friendsShareURL(), text = friendsShareText(res);
   var msg = document.getElementById("sh-msg");
@@ -2862,6 +4014,15 @@ function packingFor(type, cats){
   function L2(o){ return o[lang]||o.en||o.ar||[]; }
 }
 function renderPlanner(){
+  /* [FIX determinism — owner report, Preview 4] Fresh planner session:
+     clear leftover picks (persisted tripSel from earlier sessions or
+     actions). The picker is an input of THIS session only — the user
+     checks places here, visible in the pick list below the form, and
+     they seed the build. The bot handoff is the one exception: it sets
+     tripSelKeepForBuild before navigating here, and the flag is consumed
+     by buildAutoTrip() (not here — one navigation can fire several
+     hashchange events, and consuming on open would lose the seeds). */
+  if(!tripSelKeepForBuild && tripSel.size){ tripSel.clear(); LS.set("tripSel", []); }
   const govs = todayGovList();
   const govOpts = '<option value="auto">'+esc(t("bdGovAuto"))+'</option>' + govs.map(g=>'<option value="'+esc(g.ar)+'">'+esc(L(g))+'</option>').join("");
   const typeOpts = Object.keys(BUILDER_TYPES).map(id=>'<option value="'+id+'">'+esc(t(BUILDER_TYPES[id].label))+'</option>').join("");
@@ -2877,6 +4038,7 @@ function renderPlanner(){
     + '<div><label>'+t("days")+'</label><input id="pl-days" type="number" min="1" max="14" value="3"></div>'
     + '<div><label>'+t("visitorType")+'</label><select id="pl-vis"><option value="eg">'+t("eg")+'</option><option value="foreign">'+t("foreign")+'</option></select></div>'
     + '<div><label>'+t("bdGov")+'</label><select id="bd-gov">'+govOpts+'</select></div>'
+    + '<div><label>'+esc(t("mlCuisine"))+'</label><select id="bd-cuisine">'+mealCuisineOptionsHTML("any")+'</select></div>'
     + '<div><label>'+t("bdBudget")+'</label><input id="bd-budget" type="number" min="0" placeholder="'+esc(t("bdBudgetPh"))+'"><div class="muted small">'+esc(t("bdBudgetHint"))+'</div></div>'
     + '<div><label>'+t("bdStartDate")+'</label><input id="bd-start" type="date" value="'+todayLocal()+'"></div>'
     + '</div><div style="margin-top:14px"><button class="btn btn-teal btn-block" onclick="MG.buildAutoTrip()">✨ '+t("bdCreate")+'</button></div>'
@@ -2893,6 +4055,11 @@ function renderPlanner(){
     + '</div></div></section></div>';
   $("#view").innerHTML = html;
   renderPickList();
+  /* [meals] fill the cuisine picker once the restaurants dataset arrives. */
+  mealsAfterLoad(function(){
+    var el = document.getElementById("bd-cuisine");
+    if(el){ var cur = el.value || "any"; el.innerHTML = mealCuisineOptionsHTML(cur); }
+  });
   /* v1.2 fix: checkbox state bound by event delegation on the list itself,
      never inline onchange — a tick always reaches the state. The listener
      sits on #pick-list itself, so re-rendering its contents (on a type
@@ -2947,8 +4114,10 @@ function delPlan(i){ plans.splice(i,1); LS.set("plans", plans); renderPlanner();
    never 0, never estimated), real distances (haversine), and real verified
    restaurants/hotels in the same governorate. Nothing is invented.
    Budget is a hard cap on the KNOWN group ticket total; unknown-price stops
-   never count toward it and are always labelled. Deterministic per variant
-   number, so "Create again" just advances the variant. */
+   never count toward it and are always labelled. Deterministic: a pure
+   function of (inputs + bundled data version) — the same inputs always
+   build the same trip, so there is no re-roll; the button is now
+   "edit inputs". */
 const BUILDER_TYPES = {
   honeymoon:     { cats: ["entertainment", "sports"], label: "bdTypeHoneymoon" },
   historical:    { cats: ["cultural"], label: "bdTypeHistorical" },
@@ -2966,9 +4135,16 @@ const BUILDER_COMPANIONS = {
   family:  { label: "botGroupFamily", people: 4 }
 };
 const BUILDER_PER_DAY = 3;
-/* FNV-1a hash + mulberry32: a given (type, gov, variant) always builds the
-   same trip, so tests and "Create again" are reproducible. */
+/* FNV-1a hash + mulberry32: a given input string always hashes the same,
+   so the builder is reproducible with no randomness and no clock. */
 function builderHash(s){ var h = 2166136261; s = String(s || ""); for(var i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+/* Bundled data version (data-v2.js: window.MG_META_V2.version, "2.0",
+   dataUpdated 2026-11-28). Every builder hash covers it, so a data update
+   changes trips deterministically instead of silently re-rolling them. */
+function builderDataVersion(){
+  return (window.MG_META_V2 && window.MG_META_V2.version)
+    || (typeof meta !== "undefined" && meta && meta.version) || "2.0";
+}
 function builderRng(seed){ var a = seed >>> 0; return function(){ a |= 0; a = (a + 0x6D2B79F5) | 0; var t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 /* City (ar or en) -> governorate, built from the places bundle. A city that
    maps to more than one governorate (only الزعفرانة) is ambiguous and is left
@@ -3026,21 +4202,42 @@ function builderSeedGov(seedIds, cats, viable){
 }
 /* Pure builder. opts: {type, companions, people, budgetCap (EGP group ticket
    total, or null), gov (gov.ar, 'auto', or ''), days, visitor ('eg'|'foreign'),
-   startDate (ISO), variant, seedIds (place ids the user picked in the
-   optional picker — they become the trip's first stops)}. Returns
-   {ok:true,...} or {ok:false, reason, suggestions:[{ar,en}]}. Never invents
-   a price, a place, or coordinates. */
+   startDate (ISO), seedIds (place ids the user picked in the
+   optional picker — they become the trip's first stops), seed (the variety
+   seed: user id + per-user build counter; see builderUserId), excludeIds
+   (place ids to leave out of the pool — the history fallback), reusedPool
+   (true when the pool was exhausted and least-recently shown places were
+   reused: the plan carries the existing bdShortPool 'fewer places' note),
+   catsOverride (a wider pool for this build — the A0 widen rule: exact
+   type + adjacent categories in the same governorate), widened (true
+   when catsOverride was used: the result carries adjacentIds, the place
+   ids whose category is NOT the exact type, so the UI can label them)}.
+   Pure GIVEN its inputs INCLUDING the seed: the same inputs + the same
+   seed always build the same trip (no Math.random, no clock); a different
+   seed builds a different valid trip. Returns {ok:true,...} or
+   {ok:false, reason, suggestions:[{ar,en}]}. Never invents a price, a
+   place, or coordinates. */
 function buildTrip(o){
   o = o || {};
   const type = BUILDER_TYPES[o.type] ? o.type : "outing";
-  const cats = BUILDER_TYPES[type].cats;
+  const cats = (o.catsOverride && o.catsOverride.length) ? o.catsOverride.slice() : BUILDER_TYPES[type].cats;
   const companions = BUILDER_COMPANIONS[o.companions] ? o.companions : "solo";
   const days = Math.max(1, Math.min(14, +o.days || 3));
   const people = Math.max(1, Math.min(20, +o.people || 2));
   const visitor = o.visitor === "foreign" ? "foreign" : "eg";
+  const cuisinePref = (typeof o.cuisinePref === "string" && o.cuisinePref) ? o.cuisinePref : "any";
   const budgetCap = (o.budgetCap == null || o.budgetCap === "" || isNaN(+o.budgetCap) || +o.budgetCap < 0) ? null : +o.budgetCap;
-  const variant = Math.max(0, +o.variant || 0);
   const startDate = /^\d{4}-\d{2}-\d{2}$/.test(o.startDate || "") ? o.startDate : todayLocal();
+  const seedIds = [...new Set(o.seedIds || [])];
+  const seed = typeof o.seed === "string" ? o.seed : "";
+  const excludeIds = new Set(o.excludeIds || []);
+  /* Canonical input string: the auto-governorate pick and the shuffle seed
+     both derive from it (plus the resolved governorate for the shuffle),
+     so the same inputs + the same seed + the same bundled data always
+     build the same trip. */
+  const inputKey = [type, companions, people, days, visitor, cuisinePref,
+    budgetCap == null ? "" : budgetCap, seedIds.join(","), startDate, seed,
+    builderDataVersion()].join("|");
   const priceOf = p => visitor === "foreign" ? p.priceForeign : p.priceEg;
   const viable = builderViableGovs(cats);
   let govAr = (o.gov && o.gov !== "auto") ? o.gov : null;
@@ -3052,7 +4249,7 @@ function buildTrip(o){
     /* Manual picks seed the trip: when the app chooses the destination,
        prefer the governorate holding the most picked places (of this
        type, with coordinates) — the builder USES the picks. */
-    govAr = builderSeedGov(o.seedIds, cats, viable) || viable[variant % viable.length].gov.ar;
+    govAr = builderSeedGov(seedIds, cats, viable) || viable[builderHash(inputKey) % viable.length].gov.ar;
   }
   const gov = todayGovList().find(g=>g.ar === govAr) || { ar: govAr, en: govAr };
   const pool = builderPool(govAr, cats);
@@ -3061,10 +4258,10 @@ function buildTrip(o){
      or free, or when adding its known price keeps the running group total
      within the cap. Known over-budget prices are excluded, never silently
      exceeded. Any subset of the affordable set is within the cap. */
-  let affordable = pool;
+  let affordable = pool.filter(p=>!excludeIds.has(p.id));
   if(budgetCap != null){
     let running = 0;
-    affordable = pool.filter(p=>{
+    affordable = affordable.filter(p=>{
       const pr = priceOf(p);
       if(pr == null || pr === 0) return true;
       if(running + pr * people > budgetCap) return false;
@@ -3091,7 +4288,6 @@ function buildTrip(o){
      coordinates. Picks outside the governorate/type are skipped honestly.
      Seeds bypass the budget filter (the user chose them explicitly) but
      they ARE counted in the totals, so budgetOk stays truthful. */
-  const seedIds = [...new Set(o.seedIds || [])];
   const seedPlaces = [];
   let skippedSeeds = 0;
   seedIds.forEach(id=>{
@@ -3103,12 +4299,16 @@ function buildTrip(o){
   });
   if(seedPlaces.length) notes.push("bdSeedsUsed");
   if(skippedSeeds) notes.push("bdSeedsSkipped");
-  /* Deterministic variant: seeded shuffle, then a greedy nearest-neighbour
-     chain from the shuffled start, so each day's stops cluster together (a
-     naive top-rated pick spans 20-50 km in Cairo). Rating is null on 65% of
-     places, so the start only prefers a rated place — it never drops
-     unrated ones. */
-  const rng = builderRng(builderHash(type + "|" + govAr + "|" + variant));
+  /* Seeded shuffle: seeded from (type, governorate, people, days,
+     budget, seeds, start date, the variety seed, data version), then a
+     greedy nearest-neighbour chain from the shuffled start, so each day's
+     stops cluster together (a naive top-rated pick spans 20-50 km in
+     Cairo). Rating is null on 65% of places, so the start only prefers a
+     rated place — it never drops unrated ones. Every random choice comes
+     from this seeded RNG; the seed is stored on the built trip. */
+  const rng = builderRng(builderHash([type, govAr, cuisinePref, people, days,
+    budgetCap == null ? "" : budgetCap, seedIds.join(","), startDate, seed,
+    builderDataVersion()].join("|")));
   const shuffled = affordable.slice();
   for(let i = shuffled.length - 1; i > 0; i--){ const j = Math.floor(rng() * (i + 1)); const tmp = shuffled[i]; shuffled[i] = shuffled[j]; shuffled[j] = tmp; }
   /* Seeds first (pick order), then the greedy nearest-neighbour chain
@@ -3134,8 +4334,11 @@ function buildTrip(o){
   const dayLists = [];
   for(let i = 0; i < chain.length; i += BUILDER_PER_DAY) dayLists.push(chain.slice(i, i + BUILDER_PER_DAY).map(p=>p.id));
   /* No empty days: if the pool is smaller than the requested days, the trip
-     is shorter, with an honest note — never padded with off-type places. */
+     is shorter, with an honest note — never padded with off-type places.
+     The same note is carried when the pool was exhausted for this user
+     and least-recently shown places were reused (reusedPool). */
   if(chain.length < days * BUILDER_PER_DAY) notes.push("bdShortPool");
+  if(o.reusedPool && notes.indexOf("bdShortPool") < 0) notes.push("bdShortPool");
   effDays = dayLists.length;
   /* Per-day restaurant: nearest verified restaurant in the governorate to
      the day's first stop (distinct ones while available). Hotel: nearest
@@ -3164,11 +4367,41 @@ function buildTrip(o){
     if(pr == null) unknownCount++;
     else perPersonKnown += pr;
   });
-  return { ok: true, type, companions, people, visitor, budgetCap,
+  /* Widened builds (A0): which stops are NOT the exact type — the UI
+     labels each with its real category, never as the exact type. */
+  const adjacentIds = [];
+  dayLists.forEach(function(list){
+    list.forEach(function(pid){
+      const pp = getPlace(pid);
+      if(pp && BUILDER_TYPES[type].cats.indexOf(pp.cat) < 0 && adjacentIds.indexOf(pid) < 0) adjacentIds.push(pid);
+    });
+  });
+  /* stableKey is the canonical input string (with the resolved governorate
+     and the variety seed): tripFromBuilder hashes it for the trip id. It
+     includes cuisinePref, so a cuisine-only change gets a new id instead
+     of colliding with the stored trip, and the seed, so each create gets
+     its own id. It is data, not a display field — the trip/day/stop shape
+     above is unchanged. */
+  const stableKey = [type, companions, people, days, visitor, cuisinePref,
+    budgetCap == null ? "" : budgetCap, govAr, startDate, seedIds.join(","),
+    seed, builderDataVersion()].join("|");
+  return { ok: true, type, companions, people, visitor, budgetCap, cuisinePref,
     gov, days: effDays, requestedDays: days, dayLists, dayServices,
     perPersonKnown, groupKnown: perPersonKnown * people, unknownCount,
     budgetOk: budgetCap == null || perPersonKnown * people <= budgetCap,
-    variant, notes, startDate };
+    notes, startDate, stableKey, seed, widened: !!o.widened, adjacentIds };
+}
+/* Trip id: the hash of the builder result's canonical input string
+   (which includes the variety seed). Same inputs + same seed -> same id
+   -> same content, for the owner and for a co-creator; a different
+   create (new counter) gets its own id. A result without a stableKey
+   (never produced by buildTrip) falls back to hashing its content.
+   createdAt stays wall-clock metadata: it never affects the trip content
+   or the map. */
+function builderTripKey(res){
+  if(res && res.stableKey) return res.stableKey;
+  return [(res && res.type) || "", (res && res.gov && (res.gov.ar || res.gov.en)) || "",
+    (res && res.startDate) || "", ((res && res.dayLists) || []).map(function(d){ return d.join(","); }).join("|")].join("|");
 }
 function tripFromBuilder(res){
   const start = new Date(res.startDate + "T00:00:00Z");
@@ -3179,15 +4412,29 @@ function tripFromBuilder(res){
   });
   const end = new Date(start); end.setDate(end.getDate() + days.length - 1);
   const first = res.dayLists[0] && res.dayLists[0][0] ? getPlace(res.dayLists[0][0]) : null;
-  return {
-    id: "trip-" + Date.now().toString(36),
+  const tr = {
+    id: "auto-" + builderHash(builderTripKey(res)).toString(36),
     title: t(BUILDER_TYPES[res.type].label) + " — " + L(res.gov) + " • " + res.days + " " + t("days"),
     city: first ? first.city : res.gov,
     coverPlaceId: first ? first.id : "",
     startDate: res.startDate, endDate: end.toISOString().slice(0, 10),
-    days, dayServices: res.dayServices,
+    days, dayServices: res.dayServices, cuisinePref: res.cuisinePref || "any",
+    seed: res.seed || "",
+    /* A0: which stops came from adjacent categories (labelled with
+       their real category in the result and the day view). */
+    adjacentIds: res.adjacentIds || [], widened: !!res.widened,
+    /* Builder inputs, stored so the saved trip can be REGENERATED
+       (owner 2026-11-29): a new plan from the same inputs. days here is
+       the REQUESTED days (the form value), so the history key of a
+       regenerated build matches the original build's key. */
+    inputs: { type: res.type, companions: res.companions, people: res.people,
+      days: res.requestedDays, visitor: res.visitor, budgetCap: res.budgetCap,
+      govAr: res.gov.ar, startDate: res.startDate,
+      cuisinePref: res.cuisinePref || "any" },
     createdAt: Date.now(), sample: false, source: "builder", v: 1
   };
+  attachTripMeals(tr, res);
+  return tr;
 }
 function builderSavedId(res){
   if(!res || !res.ok || !res.dayLists) return null;
@@ -3203,11 +4450,350 @@ function saveBuilderTrip(){
   const dup = builderSavedId(res);
   if(dup){ toast(t("svAlreadySaved")); return getTrips().find(x=>x.id === dup) || null; }
   const tr = tripFromBuilder(res);
+  /* Trip id (stableKey hash, seed included): the same inputs + the same
+     seed always save as the same trip — a second save finds the stored
+     trip by id even after the saved trip was edited (builderSavedId is
+     content-based and would miss it). A different create gets its own id. */
+  const byId = getTrips().find(function(x){ return x.id === tr.id; });
+  if(byId){ toast(t("svAlreadySaved")); return byId; }
   const trips = getTrips();
   trips.push(tr); saveTrips(trips);
+  fillSavedTripMeals(tr, res);
+  logEvent("trip_created", { id: tr.id });
   toast(t("svSaved"));
   buildAutoTripRender(res);
   return tr;
+}
+/* ---------- seeded variety + per-user history (owner steering 2026-11-29) ----------
+   The owner REVERSED pure determinism: plans must DIFFER between people
+   and between runs. Variety comes from a SEED, never from leaking other
+   trips' data:
+     - seed = user id + "#" + per-user build counter (":aN" for re-seed
+       attempts inside one create, ":fb" for the fallback build).
+     - the counter lives in localStorage (mg_builder_v1, per user) and
+       increments ONLY on a new create (buildAutoTrip) — never on reopen,
+       re-render, or share-open.
+     - the user id is the signed-in user's Firebase uid; without a
+       session it is a stable device id stored once in localStorage
+       (mg_builder_device).
+     - history: per user, the shown plans for each input set (type,
+       companions, people, requested days, visitor, cuisine, budget, the
+       RESOLVED governorate) with their place ids per day, in order. A new
+       create must DIFFER from every recorded plan for the same input set;
+       if a seeded build reproduces one, the seed is advanced and it
+       rebuilds (bounded: 10 attempts).
+     - fallback: when every attempt reproduces a previous plan (the pool
+       for that input set is exhausted for this user), rebuild once
+       excluding the MOST-recently shown places, keeping the
+       least-recently shown (plus unseen) ones, and mark it with the
+       existing bdShortPool ('fewer places') note — honestly, no new
+       message.
+   A built trip STORES its seed (trip.seed / res.seed): the same user +
+   the same seed rebuilds the identical plan (buildTrip is still pure
+   given its inputs INCLUDING the seed). A SAVED trip always reopens from
+   its stored stops — history never rewrites it. */
+const BUILDER_STATE_KEY = "builder_v1";
+const BUILDER_DEVICE_KEY = "builder_device";
+const BUILDER_HISTORY_MAX = 100;
+const BUILDER_MAX_ATTEMPTS = 10;
+function builderDeviceId(){
+  let id = LS.get(BUILDER_DEVICE_KEY, null);
+  if(typeof id !== "string" || !id){
+    id = "dev-" + Date.now().toString(36) + "-" + Math.floor(Math.random() * 0xffffffff).toString(36);
+    LS.set(BUILDER_DEVICE_KEY, id);
+  }
+  return id;
+}
+function builderUserId(){
+  if(authUser && authUser.email) return "u:" + authUser.email;
+  return builderDeviceId();
+}
+function builderState(){
+  const s = LS.get(BUILDER_STATE_KEY, null);
+  if(s && typeof s === "object" && s.users && typeof s.users === "object") return s;
+  return { users: {} };
+}
+function builderSaveState(s){ LS.set(BUILDER_STATE_KEY, s); }
+function builderUserState(uid){
+  const s = builderState();
+  if(!s.users[uid] || typeof s.users[uid] !== "object") s.users[uid] = { counter: 0, history: [] };
+  if(typeof s.users[uid].counter !== "number") s.users[uid].counter = 0;
+  if(!Array.isArray(s.users[uid].history)) s.users[uid].history = [];
+  return s.users[uid];
+}
+/* Increment the per-user build counter ONCE per new create and return it. */
+function builderNextCounter(uid){
+  const s = builderState();
+  const u = builderUserState(uid);
+  u.counter = (u.counter || 0) + 1;
+  s.users[uid] = u;
+  builderSaveState(s);
+  return u.counter;
+}
+/* History key for a build result: the input set the owner named (type,
+   companions, travellers, requested days, budget, cuisine) plus visitor
+   and the RESOLVED governorate. The seed/counter are NOT in it — the key
+   is what the new plan must differ FROM. */
+function builderHistoryKey(res){
+  return [res.type, res.companions, res.people, res.requestedDays,
+    res.visitor, res.cuisinePref || "any",
+    res.budgetCap == null ? "" : res.budgetCap,
+    res.gov && res.gov.ar ? res.gov.ar : ""].join("|");
+}
+/* [A0] the planner's history helpers are thin delegations to the shared
+   variety module (same store, same behaviour). */
+function builderHistoryHas(uid, key, dayLists){ return varietyHas(uid, key, dayLists); }
+function builderHistoryHasSet(uid, key, dayLists){ return varietyHasSet(uid, key, dayLists); }
+function builderHistoryRecord(uid, key, dayLists, mealKeys){ varietyRecord(uid, key, dayLists, mealKeys); }
+/* Last-shown rank of each place id for an input set: the history index of
+   the most recent plan containing it, or -1 if never shown. Older =
+   less recent = reused first in the fallback. [A0: delegates to the
+   shared variety module.] */
+function builderLastShownRank(uid, key){ return varietyLastShownRank(uid, key); }
+/* Fallback exclusion: from the valid pool for this governorate/type,
+   keep the least-recently shown places (unseen first) — enough to fill
+   the plan plus a small slack for the budget filter — and exclude the
+   most-recently shown rest. Explicit seed picks are never excluded.
+   [A0: delegates to the shared variety module.] */
+function builderFallbackExclude(uid, key, govAr, cats, needed, seedIds){
+  return varietyLeastRecentExclude(uid, key,
+    builderPool(govAr, cats).map(function(p){ return p.id; }), needed, seedIds);
+}
+function builderClearState(){ LS.set(BUILDER_STATE_KEY, { users: {} }); }
+/* ---------- ONE shared variety + history module (owner 2026-11-29, A0) ----------
+   "Everything must use the same distribution." Every generator that
+   picks places or meals for the user calls THESE functions — no generator
+   keeps its own ranking, top-N sort, or ad-hoc pick:
+     1. trip planner (buildTrip via buildAutoTrip) + Regenerate / create-again
+     2. short outing today (todayGenerate) and friends (friendsGenerate)
+     3. chatbot plan mode (botGeneratePlan)
+     4. chatbot food/nearby (botFoodListHTML / botFoodRender)
+     5. meals in plans/outings (buildBuilderMeals / botPlanMeals /
+        buildOutingMeals / outingMealsHTML — the meal pick itself stays
+        nearest-unused with the brand-dedupe; the module seeds its
+        used-set from the meal history, so a new plan picks different
+        restaurants)
+   What the module provides, in ONE place:
+   - Seeded pick: varietyRng (seeded RNG) + varietyWeightedPick (quality /
+     rating / fit is a WEIGHT, never a fixed sort — the top-scored item
+     is the most likely, not a fixed top-N).
+   - Per-user history: one localStorage store (mg_builder_v1, the same
+     store the planner already used), entries {k, d, m} — k = the input-set
+     key (the scope is embedded in it, so scopes never collide), d = the
+     place ids shown (per day for the planner, flat for outings/bot), m =
+     the meal restaurant keys served. A saved trip/outing is NEVER in
+     this history's path: history only affects NEW creates/regenerations;
+     reopening a saved trip renders its stored stops, and a share link
+     renders the shared trip as stored.
+   - Exclude-last-N: varietyExcludeLastN — exclude the places used in
+     the last N plans/outcomes for these inputs, N as large as the pool
+     allows (largest N whose exclusion still leaves needed+3 places).
+   - Least-recently-shown fallback: varietyLeastRecentExclude — only
+     reuse the least-recently shown places once the pool is exhausted.
+   - Exhausted note: a result that reuses places because the pool is
+     exhausted carries exhausted=true (planner: the existing bdShortPool
+     note; outings/bot: the same note via varietyNoteHTML).
+   - Widen-pool rule: varietyWidenCats — when the exact type pool runs
+     out, fill from ADJACENT categories in the same governorate. The
+     data has only six real categories (religious, cultural,
+     entertainment, therapeutic, sports, safari) — there are NO
+     museums/markets/parks/viewpoints categories in the data, so the
+     adjacent set is the real ones (for historical: religious +
+     entertainment; museums ARE cultural places in this data). A place
+     from an adjacent category is labelled with its real category
+     (placeAdjacentChip), never presented as the exact type.
+   The existing builder* helpers below are thin delegations to this
+   module, so the planner's behaviour and its test seams do not change. */
+function varietyUserId(){ return builderUserId(); }
+function varietyHistoryKey(scope, parts){
+  const p = (parts || []).join("|");
+  return scope === "planner" ? p : scope + "|" + p;
+}
+function varietyPlaceSet(dayLists){
+  const set = {};
+  (dayLists || []).forEach(function(d){
+    if(Array.isArray(d)) d.forEach(function(id){ set[id] = true; });
+    else if(d) set[d] = true;
+  });
+  return Object.keys(set).sort();
+}
+function varietyHas(uid, key, dayLists){
+  const u = builderUserState(uid);
+  const want = JSON.stringify(dayLists);
+  return u.history.some(function(h){ return h.k === key && JSON.stringify(h.d) === want; });
+}
+function varietyHasSet(uid, key, dayLists){
+  const u = builderUserState(uid);
+  const want = JSON.stringify(varietyPlaceSet(dayLists));
+  return u.history.some(function(h){ return h.k === key && JSON.stringify(varietyPlaceSet(h.d)) === want; });
+}
+function varietyRecord(uid, key, dayLists, mealKeys){
+  const s = builderState();
+  const u = builderUserState(uid);
+  u.history.push({ k: key, d: dayLists, m: (mealKeys || []).slice() });
+  if(u.history.length > BUILDER_HISTORY_MAX) u.history = u.history.slice(u.history.length - BUILDER_HISTORY_MAX);
+  s.users[uid] = u;
+  builderSaveState(s);
+}
+function varietyRecordMeals(uid, key, mealKeys){
+  const s = builderState();
+  const u = builderUserState(uid);
+  for(let i = u.history.length - 1; i >= 0; i--){
+    if(u.history[i].k === key){
+      const m = u.history[i].m || [];
+      (mealKeys || []).forEach(function(k){ if(k && m.indexOf(k) < 0) m.push(k); });
+      u.history[i].m = m;
+      break;
+    }
+  }
+  s.users[uid] = u;
+  builderSaveState(s);
+}
+function varietyLastShownRank(uid, key){
+  const u = builderUserState(uid);
+  const rank = {};
+  u.history.forEach(function(h, i){
+    if(h.k !== key) return;
+    (h.d || []).forEach(function(day){
+      if(Array.isArray(day)) day.forEach(function(id){ rank[id] = i; });
+      else if(day) rank[day] = i;
+    });
+  });
+  return rank;
+}
+function varietyRecentPlaces(uid, key, n, seedIds){
+  const u = builderUserState(uid);
+  const hist = u.history.filter(function(h){ return h.k === key; });
+  const seeds = new Set(seedIds || []);
+  const used = new Set();
+  for(let i = Math.max(0, hist.length - n); i < hist.length; i++){
+    varietyPlaceSet(hist[i].d).forEach(function(id){ if(!seeds.has(id)) used.add(id); });
+  }
+  return Array.from(used);
+}
+function varietyRecentMeals(uid, key, n){
+  const u = builderUserState(uid);
+  const hist = u.history.filter(function(h){ return h.k === key; });
+  const out = [];
+  for(let i = Math.max(0, hist.length - n); i < hist.length; i++){
+    (hist[i].m || []).forEach(function(k){ if(out.indexOf(k) < 0) out.push(k); });
+  }
+  return out;
+}
+function varietyShownMeals(uid, key){
+  const u = builderUserState(uid);
+  const out = [];
+  u.history.forEach(function(h){
+    if(h.k !== key) return;
+    (h.m || []).forEach(function(k){ if(out.indexOf(k) < 0) out.push(k); });
+  });
+  return out;
+}
+/* Largest N whose exclusion still leaves needed+3 places in the pool. */
+function varietyExcludeLastN(uid, key, poolIds, needed, seedIds){
+  const seeds = new Set(seedIds || []);
+  const poolSet = new Set((poolIds || []).filter(function(id){ return !seeds.has(id); }));
+  const keep = needed + 3;
+  const u = builderUserState(uid);
+  const histLen = u.history.filter(function(h){ return h.k === key; }).length;
+  for(let n = histLen; n >= 1; n--){
+    const used = varietyRecentPlaces(uid, key, n, seedIds);
+    let inPool = 0;
+    used.forEach(function(id){ if(poolSet.has(id)) inPool++; });
+    if(poolSet.size - inPool >= keep) return { exclude: used, n: n };
+  }
+  return { exclude: [], n: 0 };
+}
+/* Keep the needed+3 least-recently shown places, exclude the rest. */
+function varietyLeastRecentExclude(uid, key, poolIds, needed, seedIds){
+  const rank = varietyLastShownRank(uid, key);
+  const seeds = new Set(seedIds || []);
+  const pool = (poolIds || []).filter(function(id){ return !seeds.has(id); });
+  pool.sort(function(a, b){
+    const ra = rank[a] == null ? -1 : rank[a];
+    const rb = rank[b] == null ? -1 : rank[b];
+    return ra - rb || (a < b ? -1 : 1);
+  });
+  const keep = Math.max(needed + 3, 3);
+  return pool.slice(keep);
+}
+function varietyRng(seedStr){ return builderRng(builderHash(seedStr)); }
+/* Weighted pick without replacement: scored = [{item, weight}] with
+   weight > 0 (quality/rating/fit is the weight — the top-scored item is
+   the most likely pick, never a fixed top-N). skipFn(item) excludes an
+   item from a single draw's eligible set (e.g. the bot-plan budget cap).
+   Deterministic given the seeded rng: same seed -> same picks. */
+function varietyWeightedPick(scored, n, rng, skipFn){
+  const remaining = (scored || []).filter(function(x){ return x && x.weight > 0; });
+  const out = [];
+  while(out.length < n && remaining.length){
+    const eligible = skipFn ? remaining.filter(function(x){ return !skipFn(x.item); }) : remaining;
+    if(!eligible.length) break;
+    let total = 0;
+    eligible.forEach(function(x){ total += x.weight; });
+    let r = rng() * total, pick = eligible[eligible.length - 1];
+    for(let i = 0; i < eligible.length; i++){ r -= eligible[i].weight; if(r <= 0){ pick = eligible[i]; break; } }
+    out.push(pick.item);
+    remaining.splice(remaining.indexOf(pick), 1);
+  }
+  return out;
+}
+/* Per-scope build counter (the planner keeps its own builderNextCounter
+   for compatibility; every other scope counts here, in the same store). */
+function varietyNextCounter(uid, scope){
+  if(scope === "planner") return builderNextCounter(uid);
+  const s = builderState();
+  const u = builderUserState(uid);
+  u.counters = u.counters || {};
+  u.counters[scope] = (u.counters[scope] || 0) + 1;
+  s.users[uid] = u;
+  builderSaveState(s);
+  return u.counters[scope];
+}
+/* Widen-pool rule (A0): the exact type's cats + the adjacent categories
+   that exist in the data for the same governorate. */
+const VARIETY_ADJACENT_CATS = {
+  historical: ["religious", "entertainment"],
+  religious: ["cultural", "entertainment"],
+  entertainment: ["cultural", "sports"],
+  outing: ["religious"],
+  family: ["religious"]
+};
+function varietyWidenCats(type){
+  const exact = BUILDER_TYPES[type] ? BUILDER_TYPES[type].cats : [];
+  const out = exact.slice();
+  (VARIETY_ADJACENT_CATS[type] || []).forEach(function(c){ if(out.indexOf(c) < 0) out.push(c); });
+  return out;
+}
+/* The honest exhausted-pool note (the existing bdShortPool wording). */
+function varietyNoteHTML(){ return '<div class="bd-note">ℹ️ ' + esc(t("bdShortPool")) + '</div>'; }
+/* Label for a place that came from an adjacent category: its REAL
+   category (icon + name), never the exact type. "" when the place IS the
+   exact type. */
+function placeAdjacentChip(p, type){
+  if(!p || !type || !BUILDER_TYPES[type]) return "";
+  if(BUILDER_TYPES[type].cats.indexOf(p.cat) >= 0) return "";
+  const c = catOf(p.cat);
+  return ' <span class="bd-adj" title="' + esc(t("bdAdjacentNote")) + '">🏷️ ' + esc(c ? (c.icon || "") : "") + ' ' + esc(c ? L(c.name) : p.cat) + '</span>';
+}
+/* Places used in the last n plans for an input set (most recent n
+   history entries for that key), minus explicit seed picks (seeds are
+   never excluded — the user chose them). [A0: delegates to the shared
+   variety module.] */
+function builderRecentPlaces(uid, key, n, seedIds){ return varietyRecentPlaces(uid, key, n, seedIds); }
+/* ROTATION (owner 2026-11-29): for a new create, exclude the places used
+   in the last N plans for this input set, with N AS LARGE AS the pool
+   allows — the largest N such that the pool minus those places still
+   holds needed+3 places (slack for the budget filter). N is computed
+   from the pool size and the places-per-day, never hardcoded: with a
+   44-place pool and 9 places per plan, N=3 (44-27=17 left); a bigger
+   pool excludes more history, a smaller pool fewer. Returns
+   {exclude, n}; n=0 means the pool cannot exclude even the last plan —
+   the caller then uses the least-recently-shown fallback instead.
+   [A0: delegates to the shared variety module.] */
+function builderRotationExclude(uid, key, govAr, cats, needed, seedIds){
+  return varietyExcludeLastN(uid, key,
+    builderPool(govAr, cats).map(function(p){ return p.id; }), needed, seedIds);
 }
 function builderCompanionsChanged(){
   if(window._bdTravTouched) return;
@@ -3218,13 +4804,39 @@ function builderCompanionsChanged(){
 function builderPickGov(govAr){
   const el = $("#bd-gov");
   if(el) el.value = govAr;
-  buildAutoTrip(false);
+  buildAutoTrip();
 }
-/* UI handler for the big Create button. regen=true ("Create again") advances
-   the variant until the result differs from the previous one (different
-   places/order, and a different governorate when the app chooses) — up to
-   10 tries; a pool exactly the size of the trip may legitimately repeat. */
-function buildAutoTrip(regen){
+/* UI handler for the big Create button — and for "Create again". Seeded
+   variety (owner steering 2026-11-29): EVERY new create advances the
+   per-user build counter, so the seed differs and the plan differs from
+   the ones this user has already seen for the same inputs. ROTATION
+   (owner 2026-11-29): the seed alone only perturbs the shuffle — the
+   greedy chain still walks the same cluster — so a new create ALSO
+   excludes the places used in the last N plans for these inputs, with
+   N as large as the pool allows (builderRotationExclude). Every day's
+   set is fresh, not a reorder. The history is the backstop check: if a
+   seeded build still reproduces a previous plan for the same input
+   set, re-seed and rebuild (bounded: 10 attempts). A plan counts as a
+   repeat when its ordered dayLists OR its place SET matches a recorded
+   plan — a regrouped repeat of the same places counts. If the exact
+   pool is exhausted, the widen rule fills from adjacent categories in
+   the same governorate (varietyWidenCats), each labelled with its real
+   category. If no fresh set can be filled at all, fall back to the
+   least-recently shown places with the honest bdShortPool note — and
+   the note guard marks ANY accepted repeat with the note. All of it
+   runs through the shared variety module (A0); the phases are:
+   A exact-pool rotation, A-plain no-exclusion re-seeds, B widened-pool
+   rotation, C least-recently-shown fallback.
+   A new build ALWAYS renders the FRESH build result from its inputs +
+   seed. It must never show stored content: an earlier build of the same
+   inputs may have been saved and then edited, imported from a share
+   link, or built by an older version — none of that is an input. Stored
+   trips are shown only by REOPENING them (#/trips, #/trip/:id), never by
+   building. Seeds come only from the current planner session's picker
+   (renderPlanner clears leftover picks on open); the picker is visible,
+   so the user knows the picks are an input. The counter increments ONLY
+   here — never on reopen, re-render, or share-open. */
+function buildAutoTrip(){
   const type = (($("#bd-type") || {}).value) || "outing";
   const companions = (($("#bd-comp") || {}).value) || "solo";
   const people = Math.max(1, +((($("#pl-trav") || {}).value) || 2));
@@ -3233,29 +4845,229 @@ function buildAutoTrip(regen){
   const budgetRaw = ((($("#bd-budget") || {}).value) || "").trim();
   const gov = (($("#bd-gov") || {}).value) || "auto";
   const startDate = (($("#bd-start") || {}).value) || todayLocal();
-  let variant = regen ? (window._builderVariant || 0) + 1 : 0;
-  const prev = window._lastBuilder;
-  let res = null, tries = 0;
-  do {
-    res = buildTrip({ type, companions, people, days, visitor,
-      budgetCap: budgetRaw === "" ? null : +budgetRaw, gov, startDate, variant,
-      seedIds: [...tripSel] });
-    tries++;
-    if(!regen || !res.ok || !prev || !prev.ok) break;
-    const same = res.gov.ar === prev.gov.ar
-      && res.dayLists.map(d=>d.join(",")).join("|") === prev.dayLists.map(d=>d.join(",")).join("|");
-    if(!same) break;
-    variant++;
-  } while(tries < 10);
-  window._builderVariant = variant;
+  const cuisinePref = (($("#bd-cuisine") || {}).value) || "any";
+  const budgetCap = budgetRaw === "" ? null : +budgetRaw;
+  const seedIds = [...tripSel];
+  const uid = builderUserId();
+  const baseSeed = uid + "#" + builderNextCounter(uid);
+  const opts = { type, companions, people, days, visitor, budgetCap,
+    gov, startDate, cuisinePref, seedIds };
+  /* First build (no exclusion): resolves the governorate and gives the
+     input key. If it refuses, render the refusal — rotation cannot fix
+     a refusal (no places, no services, budget too low for the pool). */
+  const first = buildTrip(Object.assign({}, opts, { seed: baseSeed }));
+  if(!first.ok){
+    window._lastBuilder = first;
+    tripSelKeepForBuild = false;
+    buildAutoTripRender(first);
+    return;
+  }
+  const key = builderHistoryKey(first);
+  const needed = first.days * BUILDER_PER_DAY;
+  const govAr = first.gov.ar;
+  const exactCats = BUILDER_TYPES[first.type].cats;
+  /* A0 widen rule: when the exact type pool runs out, fill from the
+     adjacent categories in the same governorate (varietyWidenCats). */
+  const wideCats = varietyWidenCats(first.type);
+  const canWiden = wideCats.length > exactCats.length;
+  /* A plan is FRESH only when it differs from EVERY recorded plan for
+     these inputs in BOTH the ordered dayLists AND the place SET — a
+     regrouped repeat of the same places counts as a repeat (owner
+     2026-11-29: presses 5/6/7/9 reused an earlier plan's set with
+     different day groupings and no note — the old check compared
+     dayLists only, so those repeats escaped it entirely). */
+  function isFresh(r){
+    return r && r.ok && !builderHistoryHas(uid, key, r.dayLists)
+      && !builderHistoryHasSet(uid, key, r.dayLists);
+  }
+  /* One rotation phase over the given cats: exclude the last N plans'
+     places (N as large as the pool allows), re-seed until the plan is
+     fresh; shrink N on a budget refusal. Returns {res, fresh} where res
+     is the accepted build, or the last build tried (a repeat / refusal),
+     or null when rotation cannot run (n < 1). The governorate is pinned
+     to the resolved one — a re-seed must not drift to another
+     governorate. Seed suffixes differ per phase so two builds never
+     share a stableKey (trip id) with different content. */
+  function rotationPhase(cats, isWide){
+    const rot = builderRotationExclude(uid, key, govAr, cats, needed, seedIds);
+    let n = rot.n, exclude = rot.exclude;
+    if(n < 1) return { res: null, fresh: false };
+    let last = null;
+    for(let attempt = 0; attempt < BUILDER_MAX_ATTEMPTS && n >= 1; attempt++){
+      const r = buildTrip(Object.assign({}, opts, {
+        seed: attempt === 0
+          ? (isWide ? baseSeed + ":w" : baseSeed)
+          : baseSeed + (isWide ? ":w" : ":a") + attempt,
+        excludeIds: exclude, catsOverride: cats, widened: isWide, gov: govAr }));
+      if(!r.ok){
+        if(r.reason === "budgetTooLow" && n > 1){
+          n--;
+          exclude = builderRecentPlaces(uid, key, n, seedIds);
+          continue;
+        }
+        return { res: r, fresh: false, refused: true };
+      }
+      last = r;
+      if(isFresh(r)) return { res: r, fresh: true };
+    }
+    return { res: last, fresh: false };
+  }
+  let res = null, fresh = false, fallback = false;
+  let candidate = null; /* last repeat, kept only if nothing fresh exists */
+  /* Phase A: exact-pool rotation. */
+  const phaseA = rotationPhase(exactCats, false);
+  if(phaseA.fresh){ res = phaseA.res; fresh = true; }
+  else if(phaseA.res && phaseA.res.ok) candidate = phaseA.res;
+  /* Phase A-plain: no-exclusion re-seeds (`first` is attempt 0). The
+     plain pool is bigger than the rotation pool, so it can find a fresh
+     chain the rotation missed. */
+  if(!fresh){
+    let cur = first;
+    for(let attempt = 1; attempt < BUILDER_MAX_ATTEMPTS; attempt++){
+      if(isFresh(cur)){ res = cur; fresh = true; break; }
+      const r = buildTrip(Object.assign({}, opts,
+        { seed: baseSeed + ":p" + attempt, gov: govAr }));
+      if(!r.ok) break; /* a refusal is not a candidate — `cur` (an ok
+        repeat) stays the candidate below */
+      cur = r;
+    }
+    if(!fresh && isFresh(cur)){ res = cur; fresh = true; }
+    else if(!fresh && cur && cur.ok && !candidate) candidate = cur;
+  }
+  /* Phase B: widened-pool rotation (only when widening exists). */
+  if(!fresh && canWiden){
+    const phaseW = rotationPhase(wideCats, true);
+    if(phaseW.fresh){ res = phaseW.res; fresh = true; }
+    else if(phaseW.res && phaseW.res.ok && !candidate) candidate = phaseW.res;
+  }
+  /* Phase C: least-recently-shown fallback from the widened pool when
+     available (else the exact pool), with the honest note. Bounded —
+     one fallback build, then accept. If it refuses, keep the repeat
+     candidate — the guard below still marks it with the note. */
+  if(!fresh){
+    const fbCats = canWiden ? wideCats : exactCats;
+    const exclude = builderFallbackExclude(uid, key, govAr, fbCats, needed, seedIds);
+    const r2 = buildTrip(Object.assign({}, opts, {
+      seed: baseSeed + (canWiden ? ":fbw" : ":fb"),
+      excludeIds: exclude, catsOverride: fbCats, widened: canWiden,
+      gov: govAr, reusedPool: true }));
+    if(r2.ok){ res = r2; fallback = true; }
+    else res = candidate || r2;
+  }
+  if(!res) res = candidate || first;
+  if(res && res.ok){
+    /* NOTE GUARD (A1/a): whenever the shown plan repeats a plan this
+       user has already seen for these inputs (same ordered days OR same
+       place set), the honest note MUST appear — even if the repeat came
+       through a path that did not set reusedPool. */
+    if(!isFresh(res)){
+      fallback = true;
+      if(res.notes.indexOf("bdShortPool") < 0) res.notes.push("bdShortPool");
+    }
+    res.fallback = fallback;
+    /* Meal variety (A0): exclude the restaurants this user was already
+       served in recent plans for these inputs, so a new plan picks
+       different restaurants, not the same ones. The meal keys served by
+       this plan are recorded with it. */
+    res._mealExclude = varietyRecentMeals(uid, key, 3);
+    if(restaurantsData()){
+      res._meals = buildBuilderMeals(res);
+      builderHistoryRecord(uid, key, res.dayLists, mealKeysOf(res._meals));
+    } else {
+      builderHistoryRecord(uid, key, res.dayLists, []);
+    }
+  }
   window._lastBuilder = res;
+  /* [FIX determinism] the bot-handoff flag is consumed by the build, not
+     by the planner open (see tripSelKeepForBuild): after this build the
+     next planner open starts with an empty picker. */
+  tripSelKeepForBuild = false;
+  if(res.ok){
+    window._lastBuilderTripId = tripFromBuilder(res).id;
+  }
   buildAutoTripRender(res);
+}
+/* "Regenerate" (planner result): a NEW plan with the same inputs — the
+   per-user counter advances (inside buildAutoTrip) and the history check
+   guarantees it differs from the ones this user has already seen for
+   these inputs. Edit-inputs stays for changing the inputs instead.
+   Restored 2026-11-29 (owner): the live site still has this button
+   ("Create again", MG.buildAutoTrip(true), commit 433864b); the Preview 1
+   work renamed it to "edit inputs" in commit 31a4b61b ("[FIX determinism]
+   ... the builder is deterministic, so there is no re-roll"). With
+   seeded variety the re-roll is back — under the owner's label
+   "إعادة الإنشاء / Regenerate". */
+function regeneratePlan(){ buildAutoTrip(); }
+/* "Regenerate" (saved-trip day view): rebuild a NEW plan from the trip's
+   stored inputs. The shown plan is recorded in this user's history
+   FIRST, under its own input key, so the new build's history check
+   guarantees a different plan — this also covers shared/imported trips,
+   whose plan is not in this user's history yet. Then the planner form
+   is filled with the trip's inputs and a new build runs (same pattern
+   as the bot handoff: navigate, then build after a tick). The saved
+   trip itself is never modified. Trips saved before inputs were stored
+   have no Regenerate button. */
+function regenerateFromTrip(tripId){
+  const tr = listTrips().find(function(x){ return x.id === tripId; });
+  if(!tr || !tr.inputs) return;
+  const inp = tr.inputs;
+  const uid = builderUserId();
+  /* A0: the shown plan's meals are recorded too, so the new plan picks
+     different restaurants (same module history). */
+  const mealKeys = [];
+  (tr.days || []).forEach(function(d){
+    (d.meals || []).forEach(function(mr){
+      const k = mr && mr.restaurant ? mealRestKey(mr.restaurant) : null;
+      if(k && mealKeys.indexOf(k) < 0) mealKeys.push(k);
+    });
+  });
+  builderHistoryRecord(uid, builderHistoryKey({ type: inp.type, companions: inp.companions,
+    people: inp.people, requestedDays: inp.days, visitor: inp.visitor,
+    cuisinePref: inp.cuisinePref, budgetCap: inp.budgetCap, gov: { ar: inp.govAr } }),
+    (tr.days || []).map(function(d){ return (d.stops || []).map(function(s){ return s.placeId; }); }),
+    mealKeys);
+  window._regenInputs = inp;
+  location.hash = "#/planner";
+  setTimeout(function(){
+    const p = window._regenInputs; window._regenInputs = null;
+    if(!p) return;
+    const set = function(id, v){ const el = document.getElementById(id); if(el && v !== null && v !== undefined && v !== "") el.value = v; };
+    set("bd-type", p.type); set("bd-comp", p.companions);
+    set("pl-trav", p.people); set("pl-days", p.days); set("pl-vis", p.visitor);
+    set("bd-budget", p.budgetCap); set("bd-gov", p.govAr);
+    set("bd-start", p.startDate); set("bd-cuisine", p.cuisinePref);
+    try{ buildAutoTrip(); }catch(e){}
+  }, 150);
+}
+/* [FIX determinism — owner report, Preview 4] builderResFromStored was
+   REMOVED with the stored-trip substitution: it had no caller outside
+   buildAutoTrip, and no test referenced it. Stored trips are shown only
+   by reopening them (#/trips, #/trip/:id), which render the stored trip
+   directly — there is no builder-result view rebuilt from stored data
+   any more. */
+/* "Edit inputs": scroll back to the builder form and focus the type
+   select so the user changes an input instead of re-rolling with the
+   same ones ("Create again" is the separate button for a new plan). */
+function builderEditInputs(){
+  const sel = document.querySelector("#bd-type");
+  if(sel){ if(sel.scrollIntoView) sel.scrollIntoView({ behavior: "smooth", block: "center" }); try{ sel.focus(); }catch(e){} }
 }
 function buildAutoTripRender(res){
   const out = $("#plan-out");
   if(!out) return;
   if(!res.ok){ out.innerHTML = builderRefusalHTML(res); return; }
   out.innerHTML = builderResultHTML(res);
+  /* [meals] attach dataset meals once loaded; never blocks the trip. */
+  if(!res._meals) res._meals = restaurantsData() ? buildBuilderMeals(res) : null;
+  mealsAfterLoad(function(loaded){
+    res._meals = buildBuilderMeals(res);
+    res._mealsGaveUp = !loaded;
+    var out2 = document.getElementById("plan-out");
+    if(out2 && document.getElementById("bd-result")){
+      out2.innerHTML = builderResultHTML(res);
+      initTripMap(builderMapStops(res), "builder-map-shell");
+    }
+  });
   initTripMap(builderMapStops(res), "builder-map-shell");
   const po = $("#plan-out");
   if(po && po.scrollIntoView) po.scrollIntoView({ behavior: "smooth" });
@@ -3300,7 +5112,8 @@ function builderResultHTML(res){
       ? '<div class="muted small">✅ ' + esc(t("bdWithinBudget")) + ' (' + fmt(res.budgetCap) + ' ' + esc(t("egp")) + ')</div>'
       : '<div class="muted small">⚠️ ' + esc(t("bdOverBudget")) + ' (' + fmt(res.budgetCap) + ' ' + esc(t("egp")) + ')</div>')
     : '';
-  const notes = res.notes.map(n=>'<div class="bd-note">ℹ️ ' + esc(t(n)) + '</div>').join("");
+  const notes = res.notes.map(n=>'<div class="bd-note">ℹ️ ' + esc(t(n)) + '</div>').join("")
+    + (res.widened ? '<div class="bd-note">ℹ️ ' + esc(t("bdAdjacentNote")) + '</div>' : "");
   const daysHTML = res.dayLists.map((list, di)=>{
     const day = di + 1;
     const svc = res.dayServices[di] || {};
@@ -3311,13 +5124,13 @@ function builderResultHTML(res){
       const priceTxt = pr == null ? esc(t("bdUnknownPrice")) : (pr === 0 ? esc(t("free")) : fmt(pr) + " " + esc(t("egp")));
       const prev = j > 0 ? getPlace(list[j - 1]) : null;
       const leg = prev ? legInfo(prev, p) : null;
-      return '<div>• <a href="#/place/' + p.id + '">' + esc(placeText(p, "name")) + '</a> — ' + esc(L(p.city)) + ' • ' + esc(L(p.duration) || "") + ' • ' + priceTxt + (leg ? ' • <span class="muted small">' + esc(legLabel(leg)) + '</span>' : "") + '</div>';
+      return '<div>• <a href="#/place/' + p.id + '">' + esc(placeText(p, "name")) + '</a>' + placeAdjacentChip(p, res.type) + ' — ' + esc(L(p.city)) + ' • ' + esc(L(p.duration) || "") + ' • ' + priceTxt + (leg ? ' • <span class="muted small">' + esc(legLabel(leg)) + '</span>' : "") + gtButtonHTML(p.id, false) + '</div>';
     }).join("");
     const rest = svc.restaurantId ? getService(svc.restaurantId) : null;
     const hotel = svc.hotelId ? getService(svc.hotelId) : null;
     const restRow = rest ? '<div>🍽️ <b>' + esc(t("bdLunch")) + ':</b> ' + esc(placeText(rest, "name")) + (rest.phone ? ' • <a href="tel:' + esc(rest.phone) + '">' + esc(rest.phone) + '</a>' : "") + '</div>' : "";
     const hotelRow = hotel ? '<div>🏨 <b>' + esc(t("bdOvernight")) + ':</b> ' + esc(placeText(hotel, "name")) + (hotel.phone ? ' • <a href="tel:' + esc(hotel.phone) + '">' + esc(hotel.phone) + '</a>' : "") + '</div>' : "";
-    return '<div class="day-plan"><h4>📅 ' + esc(t("day")) + ' ' + day + ' — ' + esc(govName) + '</h4>' + rows + restRow + hotelRow + '</div>';
+    return '<div class="day-plan"><h4>📅 ' + esc(t("day")) + ' ' + day + ' — ' + esc(govName) + '</h4>' + rows + restRow + hotelRow + builderMealsRowHTML(res, di) + '</div>';
   }).join("");
   const dayCats = [...new Set(res.dayLists.flat().map(id=>{ const p = getPlace(id); return p ? p.cat : null; }).filter(Boolean))];
   if(res.companions === "family" && dayCats.indexOf("family") < 0) dayCats.push("family");
@@ -3332,7 +5145,8 @@ function builderResultHTML(res){
     + '<div class="map-shell" id="builder-map-shell"></div>'
     + daysHTML + packHTML
     + '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">'
-    + '<button class="btn btn-ghost" type="button" onclick="MG.buildAutoTrip(true)">🔄 ' + esc(t("bdCreateAgain")) + '</button>'
+    + '<button class="btn btn-ghost" type="button" onclick="MG.builderEditInputs()">✏️ ' + esc(t("bdEditInputs")) + '</button>'
+    + '<button class="btn btn-teal" type="button" onclick="MG.regeneratePlan()">🔄 ' + esc(t("bdRegenerate")) + '</button>'
     + saveBtn
     + '<button class="btn btn-ghost" type="button" onclick="window.print()">🖨 ' + esc(t("printPlan")) + '</button></div></div>';
 }
@@ -3408,6 +5222,164 @@ function tripFromPlan(plan){
   };
 }
 
+/* ---------- saved-trip share link (Update 2, item A) ----------
+   A saved trip is shared as a SELF-CONTAINED link: the trip (id, title,
+   dates, days with place ids + times, meals, services, cuisine) is
+   JSON-encoded in the URL hash (#/trip-shared/<base64url>). Sharing is
+   local-data-only, so localStorage cannot cross browsers — the link
+   itself carries the trip, and a second signed-in user in a
+   DIFFERENT browser context opens it and sees the identical trip
+   (same id, same places, same meals, same map — the map renders from
+   the same stops + bundled coords). Import is localStorage-only and
+   never overwrites an existing trip with the same id: a stored trip
+   wins (the user may have edited it after sharing). The payload is
+   validated (object, string id, days array of stops with string
+   placeIds); unknown place ids are dropped at render time by the
+   existing day/map renderers ("unavailable", never invented). */
+function tripSharePayload(tr){
+  return { id: tr.id, title: tr.title, city: tr.city || "", coverPlaceId: tr.coverPlaceId || "",
+    startDate: tr.startDate, endDate: tr.endDate,
+    days: (tr.days || []).map(function(d){ return { date: d.date, title: d.title || "",
+      stops: (d.stops || []).map(function(s){ return { placeId: s.placeId, time: s.time }; }),
+      meals: d.meals || [] }; }),
+    dayServices: tr.dayServices || null, cuisinePref: tr.cuisinePref || "any",
+    seed: tr.seed || "",
+    inputs: tr.inputs || null,
+    adjacentIds: tr.adjacentIds || [], widened: !!tr.widened,
+    source: tr.source || "planner", v: 1 };
+}
+function tripB64Encode(str){
+  var bin = unescape(encodeURIComponent(str));
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function tripB64Decode(b64url){
+  var b64 = String(b64url || "").replace(/-/g, "+").replace(/_/g, "/");
+  while(b64.length % 4) b64 += "=";
+  return decodeURIComponent(escape(atob(b64)));
+}
+function encodeTripPayload(tr){
+  try{ return tripB64Encode(JSON.stringify(tripSharePayload(tr))); }catch(e){ return ""; }
+}
+function decodeTripPayload(b64url){
+  try{
+    var o = JSON.parse(tripB64Decode(b64url));
+    return isValidTripPayload(o) ? o : null;
+  }catch(e){ return null; }
+}
+/* Shared payload validator (share link + JSON export): object, string
+   id, days array of stops with string placeIds. */
+function isValidTripPayload(o){
+  if(!o || typeof o.id !== "string" || !o.id || !Array.isArray(o.days)) return false;
+  return o.days.every(function(d){ return d && Array.isArray(d.stops)
+    && d.stops.every(function(s){ return s && typeof s.placeId === "string"; }); });
+}
+/* ---------- trip export: JSON file + printable view (Update 2, item D) ----------
+   The export is the SAME payload the share link carries (tripSharePayload),
+   wrapped with app/version/exportedAt — so an exported file re-imports to
+   the identical trip (importTripJSON). The download is a local Blob;
+   nothing is uploaded anywhere. The printable view is the day view
+   itself (window.print). */
+function tripExportJSON(tr){
+  return JSON.stringify({ app: "MasrGuide", preview: "update2", version: 1,
+    exportedAt: new Date().toISOString(), trip: tripSharePayload(tr) }, null, 2);
+}
+function importTripJSON(text){
+  try{
+    var o = JSON.parse(text);
+    var payload = (o && o.trip) ? o.trip : o;
+    if(!isValidTripPayload(payload)) return null;
+    return importSharedTrip(payload);
+  }catch(e){ return null; }
+}
+function exportTrip(id){
+  var tr = null;
+  getTrips().forEach(function(x){ if(x.id === id) tr = x; });
+  if(!tr) return false;
+  var json = tripExportJSON(tr);
+  logEvent("trip_exported", { id: tr.id });
+  toast(t("exExported"));
+  try{
+    var blob = new Blob([json], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = tr.id + ".json";
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ try{ URL.revokeObjectURL(a.href); }catch(e){} a.remove(); }, 500);
+    return true;
+  }catch(e){ return false; }
+}
+function printTrip(){
+  try{ window.print(); return true; }catch(e){ return false; }
+}
+function tripShareURL(tr){
+  var enc = encodeTripPayload(tr);
+  if(!enc) return "";
+  return location.href.split("#")[0] + "#/trip-shared/" + enc;
+}
+function importSharedTrip(payload){
+  if(!payload) return null;
+  var trips = getTrips();
+  var existing = trips.find(function(x){ return x.id === payload.id; });
+  if(existing) return existing;
+  var tr = { id: payload.id, title: payload.title, city: payload.city || "",
+    coverPlaceId: payload.coverPlaceId || "", startDate: payload.startDate, endDate: payload.endDate,
+    days: payload.days, dayServices: payload.dayServices || null,
+    cuisinePref: payload.cuisinePref || "any", seed: payload.seed || "",
+    inputs: payload.inputs || null,
+    adjacentIds: payload.adjacentIds || [], widened: !!payload.widened,
+    createdAt: Date.now(), sample: false, source: payload.source || "shared", sharedVia: "link", v: 1 };
+  trips.push(tr); saveTrips(trips);
+  return tr;
+}
+function renderSharedTrip(enc){
+  var payload = decodeTripPayload(enc || "");
+  if(!payload){ toast(t("shTripInvalid")); location.hash = "#/trips"; return; }
+  var tr = importSharedTrip(payload);
+  if(!tr){ toast(t("shTripInvalid")); location.hash = "#/trips"; return; }
+  toast(t("shTripImported"));
+  location.hash = "#/trip/" + tr.id + "/day/1";
+}
+function shareTrip(id){
+  var tr = null;
+  getTrips().forEach(function(x){ if(x.id === id) tr = x; });
+  if(!tr) return Promise.resolve(false);
+  var url = tripShareURL(tr);
+  if(!url) return Promise.resolve(false);
+  var msg = document.getElementById("trip-share-msg");
+  function showCopied(){ if(msg) msg.textContent = t("shTripCopied"); toast(t("shTripCopied")); logEvent("trip_shared", { id: tr.id }); }
+  function showManual(){ if(msg) msg.textContent = t("shTripCopyManual") + " " + url; toast(t("shTripCopyManual")); }
+  function legacyCopy(){
+    try{
+      var ta = document.createElement("textarea");
+      ta.value = url; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      var okc = false;
+      try{ okc = document.execCommand("copy"); }catch(e){ okc = false; }
+      document.body.removeChild(ta);
+      return !!okc;
+    }catch(e){ return false; }
+  }
+  function copyFallback(){
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      return navigator.clipboard.writeText(url).then(function(){ showCopied(); return true; }, function(){
+        if(legacyCopy()){ showCopied(); return true; }
+        showManual(); return false;
+      });
+    }
+    if(legacyCopy()){ showCopied(); return Promise.resolve(true); }
+    showManual(); return Promise.resolve(false);
+  }
+  if(navigator.share){
+    return navigator.share({ title: typeof tr.title === "string" ? tr.title : L(tr.title),
+      text: (typeof tr.title === "string" ? tr.title : L(tr.title)) + " — " + tr.startDate + " → " + tr.endDate,
+      url: url }).then(function(){ logEvent("trip_shared", { id: tr.id }); return true; }, function(err){
+      if(err && err.name === "AbortError") return false;
+      return copyFallback();
+    });
+  }
+  return copyFallback();
+}
+
 /* ---------- saved outings: today + friends -> #/trips (2026-11-28) ----------
    An outing (3 suggestions + 1 alternative) saves as a ONE-DAY trip in the
    same versioned store as planner trips (mg_trips_v1): place IDs only,
@@ -3423,7 +5395,7 @@ function outingTitleFromPlaces(ids){
   if(names.length===1) return names[0];
   return names[0]+" + "+(names.length-1)+" "+t("places");
 }
-function tripFromOuting(ids, source){
+function tripFromOuting(ids, source, meals){
   const dates = tripDates(1);
   const govs = [...new Set(ids.map(id=>{ const p=getPlace(id); return p?L(p.gov):""; }).filter(Boolean))];
   return {
@@ -3432,7 +5404,7 @@ function tripFromOuting(ids, source){
     city: (getPlace(ids[0]) ? getPlace(ids[0]).city : ""),
     coverPlaceId: ids[0] || "",
     startDate: dates.start, endDate: dates.end,
-    days: [{ date: dates.start, title: govs.join(" + "), stops: ids.map((pid,j)=>({ placeId: pid, time: DAY_SLOTS[j] || "09:00" })) }],
+    days: [{ date: dates.start, title: govs.join(" + "), stops: ids.map((pid,j)=>({ placeId: pid, time: DAY_SLOTS[j] || "09:00" })), meals: meals || [] }],
     createdAt: Date.now(), sample: false, source: source, v: 1
   };
 }
@@ -3447,27 +5419,42 @@ function outingSavedId(ids, source){
     && x.days[0].stops.map(s=>s.placeId).join(",")===clean.join(","));
   return found ? found.id : null;
 }
-function saveOuting(ids, source){
+function saveOuting(ids, source, meals){
   const clean = (ids||[]).filter(id=>getPlace(id));   /* real places only */
   if(!clean.length) return null;
   const dup = outingSavedId(clean, source);
   if(dup){ toast(t("svAlreadySaved")); return getTrips().find(x=>x.id===dup) || null; }
-  const tr = tripFromOuting(clean, source);
+  const tr = tripFromOuting(clean, source, meals);
   const trips = getTrips();
   trips.push(tr); saveTrips(trips);
+  logEvent("outing_saved", { source: source });
   toast(t("svSaved"));
   return tr;
 }
 function saveTodayOuting(){
-  const res = todayGenerate(todayAns);
+  /* A0: save EXACTLY what is on screen (the cached result) — never a
+     fresh generate. The meals served are recorded in the module history
+     so the next outing picks different restaurants. */
+  const res = todayCurrentResult();
   const ids = res.picks.map(v=>v.place.id).concat(res.alt ? [res.alt.place.id] : []);
-  saveOuting(ids, "today");
+  const tr = saveOuting(ids, "today", buildOutingMeals(todayAns, ids[0], "today"));
+  if(tr){
+    fillSavedOutingMeals(tr, todayAns, ids[0]);
+    const mk = (tr.days[0].meals || []).map(function(m){ return m.restaurant ? mealRestKey(m.restaurant) : null; }).filter(Boolean);
+    varietyRecordMeals(varietyUserId(), todayOutingKey(todayAns), mk);
+  }
   renderToday();
 }
 function saveFriendsOuting(){
-  const res = friendsGenerate(friendsAns);
+  /* A0: save EXACTLY what is on screen (the cached result). */
+  const res = friendsCurrentResult();
   const ids = res.picks.map(v=>v.place.id).concat(res.alt ? [res.alt.place.id] : []);
-  saveOuting(ids, "friends");
+  const tr = saveOuting(ids, "friends", buildOutingMeals(friendsAns, ids[0], "friends"));
+  if(tr){
+    fillSavedOutingMeals(tr, friendsAns, ids[0]);
+    const mk = (tr.days[0].meals || []).map(function(m){ return m.restaurant ? mealRestKey(m.restaurant) : null; }).filter(Boolean);
+    varietyRecordMeals(varietyUserId(), friendsOutingKey(friendsAns), mk);
+  }
   renderFriends();
 }
 /* Save button on a results screen, or a "view in My trips" link when this
@@ -3917,6 +5904,20 @@ function renderTripMap(id, day){
   try{ window.scrollTo(0,0); }catch(e){}
   initTripMap(stops.concat(svcStops));
 }
+/* ---------- "How to get there" button (owner request, Preview 4) ----------
+   The same button as on each place page: 🗺️ + gtTitle, linking to OUR
+   getting-there flow (#/get-there/<placeId>), never Google Maps. On
+   EVERY place stop in the trip day view, the planner result, and the
+   saved-trip detail (which IS the day view — the trips list card shows
+   stop numbers only, no stop rows). A link only: it changes no plan
+   content, dayLists, or trip id. `stop` stops the click bubbling to a
+   parent card onclick (the day-view .tl-card navigates to the place
+   page); the meal rows keep their own Directions links untouched. */
+function gtButtonHTML(placeId, stop){
+  return ' <a class="btn btn-ghost btn-sm gt-btn" href="#/get-there/'+esc(placeId)+'"'
+    + (stop ? ' onclick="event.stopPropagation()"' : '')
+    + '>🗺️ '+esc(t("gtTitle"))+'</a>';
+}
 function renderTripDay(id, day){
   const tr = listTrips().find(x=>x.id===id);
   if(!tr){ location.hash = "#/trips"; return; }
@@ -3934,6 +5935,7 @@ function renderTripDay(id, day){
     + '</div>'
     + '<div class="day-kicker">'+t("day").toUpperCase()+' '+pad2(day)+' • '+esc(city).toUpperCase()+'</div>'
     + '<h2 class="day-title">'+esc(dayTitle(tr, day))+'</h2>'
+    + (tr.widened ? '<div class="bd-note">ℹ️ ' + esc(t("bdAdjacentNote")) + '</div>' : '')
     + '<div class="timeline">'
     + d.stops.map((st,i)=>{
         const p = getPlace(st.placeId);
@@ -3944,16 +5946,23 @@ function renderTripDay(id, day){
         const thumb = ph ? '<img class="tl-thumb" src="'+esc(ph.thumb||ph.url)+'" alt="" loading="lazy" onerror="this.remove()">' : '<span class="tl-thumb-fallback">'+(catOf(p.cat)?catOf(p.cat).icon:"📍")+'</span>';
         const desc = placeText(p,"desc");
         return '<div class="tl-item'+(i===nowIdx?" now":"")+'"><div class="tl-time">'+esc(st.time)+'</div>'
-          + '<div class="tl-card" onclick="location.hash=\'#/place/'+p.id+'\'"><div class="tl-text"><h3>'+esc(placeText(p,"name"))+'</h3>'
+          + '<div class="tl-card" onclick="location.hash=\'#/place/'+p.id+'\'"><div class="tl-text"><h3>'+esc(placeText(p,"name"))+(tr.inputs && tr.inputs.type ? placeAdjacentChip(p, tr.inputs.type) : "")+'</h3>'
           + (desc? '<p>'+esc(desc.slice(0,90))+(desc.length>90?"…":"")+'</p>' : "")
           + '<div class="muted small">'+esc(priceLabel(p))+(p.hours? ' • '+esc(L(p.hours)) : "")+'</div>' 
           + (leg? '<div class="tl-leg">▲ '+esc(legLabel(leg))+'</div>' : "")
+          + '<div style="margin-top:8px">'+gtButtonHTML(p.id, true)+'</div>'
           + '</div>'+thumb+'</div></div>';
       }).join("")
     + '</div>'
     + builderDayServicesHTML(tr, day)
+    + dayMealsHTML(tr, day)
     + '<div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button class="btn btn-teal" type="button" onclick="location.hash=\'#/trip/'+tr.id+'/map/'+day+'\'">🗺 '+t("viewMap")+'</button>'
     + '<button class="btn btn-ghost" type="button" onclick="location.hash=\'#/trip/'+tr.id+'/edit\'">✏️ '+t("svEditTrip")+'</button>'
+    + '<button class="btn btn-ghost" type="button" onclick="MG.shareTrip(\''+tr.id+'\')">🔗 '+t("shTripShare")+'</button>'
+    + (tr.inputs ? '<button class="btn btn-teal" type="button" onclick="MG.regenerateFromTrip(\''+tr.id+'\')">🔄 '+t("bdRegenerate")+'</button>' : "")
+    + '<button class="btn btn-ghost" type="button" onclick="MG.exportTrip(\''+tr.id+'\')">'+t("exExportJSON")+'</button>'
+    + '<button class="btn btn-ghost" type="button" onclick="MG.printTrip()">'+t("exPrint")+'</button>'
+    + '<span id="trip-share-msg" class="muted small" style="align-self:center"></span>'
     + '<button class="btn btn-ghost" type="button" onclick="MG.delTrip(\''+tr.id+'\')">'+t("deleteTrip")+'</button></div>'
     + '</section></div>';
   $("#view").innerHTML = html;
@@ -3969,9 +5978,37 @@ function renderAccount(){
     + '<div class="acct-row"><span class="acct-ic">✈</span><b>'+t("trips")+'</b><span class="muted">'+fmt(trips.length)+'</span><a class="btn btn-sm btn-ghost" href="#/trips">'+t("details")+'</a></div>'
     + '<div class="acct-row"><span class="acct-ic">📷</span><b>'+t("photoCredits")+'</b><a class="btn btn-sm btn-ghost" href="#/credits">'+t("details")+'</a></div>'
     + '<div class="acct-row"><span class="acct-ic">ℹ️</span><b>'+t("aboutApp")+'</b><span class="muted">MasrGuide v2.1 • '+fmt(meta.totalPlaces||places.length)+' '+t("places")+'</span></div>'
+    + '<div class="acct-row"><span class="acct-ic">🔓</span><b>'+t("auAccountRow")+'</b><span class="muted">'+esc((authUser||{}).email||'')+'</span><button class="btn btn-sm btn-ghost" type="button" onclick="MG.authSignOut()">'+t("auSignOutBtn")+'</button></div>'
     + '</section></div>';
   $("#view").innerHTML = html;
   try{ window.scrollTo(0,0); }catch(e){}
+}
+
+/* ---------- local analytics (Update 2, item D) ----------
+   Code-only, LOCAL only: a capped event log in localStorage
+   (mg_analytics_v1, last 200 events: type + time + small detail).
+   Counts only, nothing is sent anywhere — there is no network call
+   here at all. The VIEW of these counts lives in the separate admin
+   app, NOT in the user app — the owner correction
+   (2026-11-29): no admin entry points in the user app.
+   analyticsCounts() stays exported so tests (and the admin app,
+   which reads the same localStorage key) can count. */
+const ANALYTICS_KEY = "analytics_v1";
+function logEvent(type, detail){
+  try{
+    var cur = LS.get(ANALYTICS_KEY, null) || { events: [] };
+    var evs = Array.isArray(cur.events) ? cur.events : [];
+    evs.push({ t: type, at: Date.now(), d: detail || {} });
+    if(evs.length > 200) evs = evs.slice(-200);
+    LS.set(ANALYTICS_KEY, { events: evs });
+  }catch(e){}
+}
+function analyticsCounts(){
+  var cur = null;
+  try{ cur = LS.get(ANALYTICS_KEY, null); }catch(e){}
+  var counts = {}, total = 0;
+  ((cur && cur.events) || []).forEach(function(e){ counts[e.t] = (counts[e.t] || 0) + 1; total++; });
+  return { counts: counts, total: total };
 }
 
 /* ---------- favorites ---------- */
@@ -4062,6 +6099,16 @@ function botGeneratePlan(a){
   const perDay = cfg.pace[a.group] || cfg.placesPerDay;
   const totalWanted = a.days * perDay;
   const cap = cfg.budgetCaps[a.budget] || cfg.budgetCaps.mid;
+  /* A0: NO fixed top-N sort any more. The score (category weight, city /
+     governorate bonus, rating, featured) is the WEIGHT of a seeded
+     weighted pick from the shared variety module, and the per-user
+     history excludes the places shown in the last N bot plans for these
+     answers. Same answers, new press -> different places. */
+  const uid = varietyUserId();
+  const key = varietyHistoryKey("bot-plan", [
+    a.types.slice().sort().join(","), a.city || "any", a.days, a.group,
+    vis, a.budget || "any"]);
+  const seed = uid + "#bot-plan#" + varietyNextCounter(uid, "bot-plan");
   const scored = places.filter(function(p){ return a.types.indexOf(p.cat)>=0; }).map(function(p){
     let s = 0;
     s += (cfg.weights[p.cat]!=null ? cfg.weights[p.cat] : 10);
@@ -4073,15 +6120,55 @@ function botGeneratePlan(a){
     if(p.featured) s += 1;
     return { p: p, s: s, price: priceOf(p), known: priceKnown(p) };
   });
-  scored.sort(function(x,y){ return y.s - x.s || (avgRating(y.p)||0) - (avgRating(x.p)||0); });
-  const chosen = [];
-  let ticketPP = 0;
-  scored.forEach(function(x){
-    if(chosen.length >= totalWanted) return;
-    if(x.price>0 && ticketPP + x.price > cap && chosen.length >= a.days) return;
-    chosen.push(x); ticketPP += x.price;
-  });
+  if(!scored.length) return null;
+  const poolIds = scored.map(function(x){ return x.p.id; });
+  const weightOf = function(x){ return 1 + Math.max(0, x.s); };
+  /* One weighted draw of totalWanted places, honouring the budget cap
+     the same way the old loop did (an over-budget place is skipped for
+     this draw once at least one place per day is chosen). */
+  function drawFrom(list, rng){
+    const chosen = [];
+    let ticketPP = 0;
+    const remaining = list.slice();
+    while(chosen.length < totalWanted && remaining.length){
+      const skip = function(x){
+        return x.price > 0 && ticketPP + x.price > cap && chosen.length >= a.days;
+      };
+      const pick = varietyWeightedPick(
+        remaining.map(function(x){ return { item: x, weight: weightOf(x) }; }), 1, rng, skip)[0];
+      if(!pick) break;
+      chosen.push(pick);
+      ticketPP += pick.price;
+      remaining.splice(remaining.indexOf(pick), 1);
+    }
+    return { chosen: chosen, ticketPP: ticketPP };
+  }
+  function chosenIds(d){ return d.chosen.map(function(x){ return x.p.id; }); }
+  const rot = varietyExcludeLastN(uid, key, poolIds, totalWanted, []);
+  let avail = scored.filter(function(x){ return rot.exclude.indexOf(x.p.id) < 0; });
+  let exhausted = false, draw = null;
+  if(avail.length >= totalWanted){
+    for(let attempt = 0; attempt < BUILDER_MAX_ATTEMPTS; attempt++){
+      const d = drawFrom(avail, varietyRng(attempt === 0 ? seed : seed + ":a" + attempt));
+      draw = d;
+      if(d.chosen.length && !varietyHasSet(uid, key, chosenIds(d))) break;
+    }
+    if(!draw.chosen.length || varietyHasSet(uid, key, chosenIds(draw))){
+      const excl = varietyLeastRecentExclude(uid, key, poolIds, totalWanted, []);
+      const avail2 = scored.filter(function(x){ return excl.indexOf(x.p.id) < 0; });
+      draw = drawFrom(avail2.length ? avail2 : scored, varietyRng(seed + ":fb"));
+      exhausted = true;
+    }
+  } else {
+    const excl2 = varietyLeastRecentExclude(uid, key, poolIds, totalWanted, []);
+    const avail3 = scored.filter(function(x){ return excl2.indexOf(x.p.id) < 0; });
+    draw = drawFrom(avail3.length ? avail3 : scored, varietyRng(seed + ":fb"));
+    exhausted = true;
+  }
+  const chosen = draw.chosen;
+  let ticketPP = draw.ticketPP;
   if(!chosen.length) return null;
+  varietyRecord(uid, key, chosenIds(draw), []);
   const byCity = {};
   chosen.forEach(function(x){ const c = L(x.p.city); (byCity[c] = byCity[c]||[]).push(x); });
   const cityKeys = Object.keys(byCity).sort(function(c1, c2){
@@ -4115,13 +6202,557 @@ function botGeneratePlan(a){
     days: a.days, group: a.group, types: a.types.slice(), city: a.city, visitor: vis,
     daysPlan: daysPlan, placeIds: chosen.map(function(x){ return x.p.id; }),
     tickets: tickets, transport: transport, total: total, perPerson: Math.round(total / gsize),
-    unknownPrice: chosen.some(function(x){ return !x.known; }), travelers: gsize
+    unknownPrice: chosen.some(function(x){ return !x.known; }), travelers: gsize,
+    seed: seed, exhausted: exhausted,
+    /* A0: the meal history for this bot plan (botGenerate records the
+       meal keys after botPlanMeals runs). */
+    _mealExclude: varietyRecentMeals(uid, key, 3), _historyKey: key
   };
 }
 
 /* ---------- bot UI ---------- */
 let bot = { open: false, step: null, answers: { types: [] }, plan: null, started: false };
 function cap(s){ return String(s||"").charAt(0).toUpperCase() + String(s||"").slice(1); }
+/* ---------- getting-there (Update 2, Preview 1) ----------
+   Data contract (worker A bundles get-there.js + towns.js + restaurants.js):
+     window.MG_GETTHERE = {meta, governorates:[{id,nameAr,nameEn,capital:{nameAr,nameEn,lat,lng},railServed,railNote,cities:[{nameAr,nameEn,lat,lng,coordsVerified,hubs:[{nameAr,nameEn,type,verified,note}]}]}], interGovernorate:[{from,to,distanceKm,durationMin,approximate,cost:{car:{fuelEgp,approximate,basis},intercityBus:{lowEgp,highEgp,approximate,basis},microbus:{lowEgp,highEgp,approximate,basis},train:{lowEgp,highEgp,class,approximate,basis}|null}}], placeDistances:[{placeId,gov,fromGovernorateCapital:{<govId>:{distanceKm,durationMin,approximate}}}], placeAccess:[{placeId,placeName:{ar,en},gov,transportText:{ar,en},nearestParking:{name,lat,lng,fee,capacity,osmId,distanceM,source,verified}|null,parkingStatus}]}
+     window.MG_TOWNS = {meta, towns:[{nameAr,nameEn,altNames,govId,markaz,lat,lon,placeType,osmRef,sourceUrl,verified:false}]} (4,220 rows, ALL verified:false)
+   Honesty rules: never invent a value — unknown is "?", every cost is
+   labelled approximate + basis, distances/times are capital-based OSRM
+   (the picked town's coords NEVER change the OSRM figure), hub distances
+   are straight-line only, every town shows "غير مؤكد", and the 229
+   no-parking-mapped places say unmapped, not non-existent. */
+var _gtLoadPromise = null, _gtLoadCount = 0;
+/* Fallback loader — only defined when worker A's loadUpdate2Data is absent
+   (A's loader also loads restaurants.js; this one only loads what
+   getting-there needs). Guarded by typeof so a hoisted function
+   declaration from worker A wins and this block stays inert. */
+if(typeof loadUpdate2Data==="undefined"){
+  var loadUpdate2Data = function(){
+    _gtLoadCount++;
+    if(_gtLoadPromise) return _gtLoadPromise;
+    if(window.MG_GETTHERE && window.MG_TOWNS){ _gtLoadPromise = Promise.resolve(window.MG_GETTHERE); return _gtLoadPromise; }
+    _gtLoadPromise = new Promise(function(resolve, reject){
+      var pending = 0, done = false;
+      function need(src){
+        pending++;
+        var s = document.createElement("script"); s.src = src;
+        s.onload = function(){ if(--pending===0 && !done){ done = true; resolve(window.MG_GETTHERE); } };
+        s.onerror = function(){ if(!done){ done = true; _gtLoadPromise = null; reject(new Error("load failed: "+src)); } };
+        document.head.appendChild(s);
+      }
+      if(!window.MG_GETTHERE) need("get-there.js");
+      if(!window.MG_TOWNS) need("towns.js");
+      if(pending===0){ done = true; resolve(window.MG_GETTHERE); }
+    });
+    return _gtLoadPromise;
+  };
+}
+if(typeof getThereData==="undefined"){
+  var getThereData = function(){ return window.MG_GETTHERE || null; };
+}
+if(typeof townsData==="undefined"){
+  var townsData = function(){ return window.MG_TOWNS || null; };
+}
+function gtNorm(s){
+  return String(s==null?"":s).toLowerCase().replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/[\u064B-\u0652\u0670]/g,"");
+}
+function gtHaversineKm(lat1, lon1, lat2, lon2){
+  var R = 6371, dLa = (lat2-lat1)*Math.PI/180, dLo = (lon2-lon1)*Math.PI/180;
+  var a = Math.sin(dLa/2)*Math.sin(dLa/2) + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLo/2)*Math.sin(dLo/2);
+  return 2*R*Math.asin(Math.sqrt(a));
+}
+function gtGovById(id){
+  var d = getThereData(); if(!d) return null;
+  return (d.governorates||[]).filter(function(g){ return g.id===id; })[0] || null;
+}
+function gtPlaceGovId(p){
+  var d = getThereData(); if(!d || !p || !p.gov) return null;
+  var g = (d.governorates||[]).filter(function(x){ return x.nameAr===p.gov.ar; })[0];
+  return g ? g.id : null;
+}
+function gtCapitalTown(gov){
+  if(!gov || !gov.capital) return null;
+  return {nameAr:gov.capital.nameAr, nameEn:gov.capital.nameEn, lat:gov.capital.lat, lon:gov.capital.lng, placeType:"city", govId:gov.id};
+}
+function gtHubsOfGov(gov){
+  var out = [];
+  (gov.cities||[]).forEach(function(c){ (c.hubs||[]).forEach(function(h){ out.push({hub:h, city:c}); }); });
+  return out;
+}
+/* Nearest hub by haversine from the picked town's coords, among the hubs
+   of that governorate. The hub itself has no coords — its parent city's
+   lat/lng are used, and the shown distance is straight-line, never a
+   driving distance. No hubs in the governorate -> capital fallback: the
+   capital city itself is the departure point (no named hub recorded). */
+function gtNearestHub(gov, town){
+  var hubs = gtHubsOfGov(gov);
+  if(!hubs.length) return {hub:null, city:null, distKm:null, fallback:true, capital:gov.capital};
+  var best = null, bestD = Infinity;
+  hubs.forEach(function(item){
+    if(town && town.lat!=null && town.lon!=null && item.city.lat!=null && item.city.lng!=null){
+      var d = gtHaversineKm(town.lat, town.lon, item.city.lat, item.city.lng);
+      if(d < bestD){ bestD = d; best = item; }
+    }
+  });
+  if(!best){ best = hubs[0]; bestD = null; }
+  return {hub:best.hub, city:best.city, distKm:bestD, fallback:false};
+}
+function gtFmtKm(km){
+  var v = Math.round(km*10)/10;
+  return v + (lang==="ar" ? " كم" : " km");
+}
+function gtFmtDistM(m){
+  if(m >= 1000) return gtFmtKm(m/1000);
+  return m + (lang==="ar" ? " م" : " m");
+}
+function gtFmtMin(min){
+  return min + (lang==="ar" ? " دقيقة" : " min");
+}
+function gtOsmAttrHTML(){
+  return '<p class="muted small">🗺️ ' + esc(t("gtOsmAttr")) + ' — <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">' + esc(t("gtOsmLicense")) + '</a></p>';
+}
+/* ONE answer function — the #/get-there page AND the bot both call it.
+   town: a towns-CSV row {nameAr,nameEn,lat,lon,...}, a capital town object,
+   or a plain city-name string (legacy). */
+function gtAnswerHTML(placeId, govId, town){
+  var p = getPlace(placeId);
+  var d = getThereData();
+  if(!p || !d) return '<div class="panel gt-answer"><p class="muted">' + esc(t("gtNoData")) + '</p></div>';
+  if(typeof town === "string" && town){
+    var gv = gtGovById(govId);
+    var cityMatch = null;
+    if(gv) (gv.cities||[]).forEach(function(c){ if(c.nameAr===town || c.nameEn===town) cityMatch = c; });
+    town = cityMatch ? {nameAr:cityMatch.nameAr, nameEn:cityMatch.nameEn, lat:cityMatch.lat, lon:cityMatch.lng, placeType:"city", govId:govId} : {nameAr:town, nameEn:town, lat:null, lon:null, placeType:"city", govId:govId};
+  }
+  var gov = gtGovById(govId);
+  var placeGovId = gtPlaceGovId(p);
+  var townName = town ? (lang==="ar" ? (town.nameAr||town.nameEn) : (town.nameEn||town.nameAr)) : "?";
+  var govName = gov ? L({ar:gov.nameAr, en:gov.nameEn}) : "?";
+  var h = '<div class="panel gt-answer"><h3>🗺️ ' + esc(placeText(p,"name")) + '</h3>'
+    + '<p class="muted small">' + esc(t("gtFrom")) + ': ' + esc(townName) + ' (' + esc(govName) + ')</p>';
+  /* (a) nearest departure point */
+  h += '<h4>' + esc(t("gtDeparture")) + '</h4>';
+  if(!gov){
+    h += '<p>?</p>';
+  } else {
+    var dep = gtNearestHub(gov, town);
+    if(dep.fallback){
+      h += '<p>🏛️ <b>' + esc(L({ar:dep.capital.nameAr, en:dep.capital.nameEn})) + '</b> — ' + esc(t("gtCapitalFallback")) + '</p>';
+    } else {
+      h += '<p>📍 <b>' + esc(L({ar:dep.hub.nameAr, en:dep.hub.nameEn})) + '</b> (' + esc(L({ar:dep.city.nameAr, en:dep.city.nameEn})) + ') — ' + (dep.hub.verified ? esc(t("gtVerified")) : esc(t("gtUnverified"))) + '</p>';
+      if(dep.distKm!=null) h += '<p class="muted small">' + esc(t("gtDirectDist")) + ': ' + esc(gtFmtKm(dep.distKm)) + '</p>';
+    }
+  }
+  /* (b) distance / time from the governorate capital (OSRM, capital-based) */
+  var pd = null;
+  (d.placeDistances||[]).forEach(function(x){ if(x.placeId===placeId) pd = x; });
+  var leg = (pd && pd.fromGovernorateCapital) ? pd.fromGovernorateCapital[govId] : null;
+  h += '<h4>' + esc(t("gtDistance")) + '</h4>';
+  if(leg){
+    h += '<p><b>' + esc(gtFmtKm(leg.distanceKm)) + '</b> • ' + esc(gtFmtMin(leg.durationMin))
+      + ' <span class="muted small">(' + esc(t("gtApprox")) + ' — ' + esc(t("gtFromCapital")) + ')</span></p>'
+      + '<p class="muted small">' + esc(t("gtCapitalNote")) + '</p>';
+  } else {
+    h += '<p>?</p>';
+  }
+  /* (c) costs by mode */
+  function costRow(label, valHtml){ return '<div class="gt-cost"><span>' + esc(label) + '</span><b>' + valHtml + '</b></div>'; }
+  function approx(basis){ return ' <span class="muted small">(' + esc(t("gtApprox")) + (basis ? ' — ' + esc(basis) : '') + ')</span>'; }
+  function range(c){ return fmt(c.lowEgp) + '–' + fmt(c.highEgp) + ' ' + t("egp"); }
+  h += '<h4>' + esc(t("gtCosts")) + '</h4>';
+  var sameGov = !!(placeGovId && govId === placeGovId);
+  /* Taxi / Uber / GT: white-taxi estimate from the published Cairo tariff
+     (15 EGP flag-fall incl. first km + 4 EGP per extra km, waiting
+     excluded; Cairo Governorate decision, Mar 2026), using the distance
+     already shown (leg.distanceKm). The tariff is Cairo-only, so the
+     estimate shows only when the trip involves Cairo; otherwise "?".
+     Uber has no current published base + per-km tariff (dynamic pricing),
+     and no published GT tariff was found — both are "?" with the
+     reason in the note below. Never invent a number. */
+  var taxiApplies = !!(leg && leg.distanceKm != null && (govId === "cairo" || placeGovId === "cairo"));
+  var taxiFare = taxiApplies ? Math.round(15 + 4 * Math.max(0, leg.distanceKm - 1)) : null;
+  function gtTaxiValue(){
+    if(taxiFare == null) return '?';
+    return '≈ ' + fmt(taxiFare) + ' ' + t("egp") + approx(t("gtTaxiBasis"));
+  }
+  if(sameGov){
+    var fuel = leg ? Math.round(leg.distanceKm*8/100*22.25) : null;
+    h += costRow(t("gtCarFuel"), fuel!=null ? fmt(fuel) + ' ' + t("egp") + approx(t("gtFuelBasis")) : '?');
+    h += costRow(t("gtBus"), '?');
+    h += costRow(t("gtMicrobus"), '?');
+    h += costRow(t("gtTrain"), '?');
+    h += costRow(t("gtTaxi"), gtTaxiValue());
+    h += '<p class="muted small">' + esc(t("gtLocalFaresNote")) + '</p>';
+  } else {
+    var pair = null;
+    (d.interGovernorate||[]).forEach(function(x){ if(x.from===govId && x.to===placeGovId) pair = x; });
+    if(!pair){
+      h += costRow(t("gtCarFuel"), '?') + costRow(t("gtBus"), '?') + costRow(t("gtMicrobus"), '?') + costRow(t("gtTrain"), '?') + costRow(t("gtTaxi"), gtTaxiValue());
+    } else {
+      var c = pair.cost;
+      h += costRow(t("gtCarFuel"), fmt(c.car.fuelEgp) + ' ' + t("egp") + approx(c.car.basis));
+      h += costRow(t("gtBus"), range(c.intercityBus) + approx(c.intercityBus.basis));
+      h += costRow(t("gtMicrobus"), range(c.microbus) + approx(c.microbus.basis));
+      h += costRow(t("gtTrain"), c.train ? range(c.train) + approx(c.train.basis) : '?');
+      h += costRow(t("gtTaxi"), gtTaxiValue());
+    }
+  }
+  h += '<p class="muted small">' + (taxiFare == null ? esc(t("gtTaxiNoTariff")) + '<br>' : '') + esc(t("gtUberWhy")) + '<br>' + esc(t("gtGtWhy")) + '</p>';
+  /* (d) nearest parking + transport text */
+  var pa = null;
+  (d.placeAccess||[]).forEach(function(x){ if(x.placeId===placeId) pa = x; });
+  h += '<h4>' + esc(t("gtParking")) + '</h4>';
+  if(pa){
+    if(pa.transportText) h += '<p>' + esc(L(pa.transportText)) + '</p>';
+    if(pa.parkingStatus==="no-parking-mapped-within-5km"){
+      h += '<p class="muted">' + esc(t("gtNoParking")) + '</p>';
+    } else if(pa.nearestParking){
+      var np = pa.nearestParking;
+      h += '<p>🅿️ <b>' + esc(np.name || "?") + '</b> — ' + (np.distanceM!=null ? esc(gtFmtDistM(np.distanceM)) : "?")
+        + '<br><span class="muted small">' + esc(t("gtFee")) + ': ' + esc(np.fee!=null ? np.fee : "?")
+        + ' • ' + esc(t("gtCapacity")) + ': ' + esc(np.capacity!=null ? np.capacity : "?") + '</span></p>';
+    } else {
+      h += '<p>?</p>';
+    }
+  } else {
+    h += '<p>?</p>';
+  }
+  h += gtOsmAttrHTML() + '</div>';
+  return h;
+}
+
+/* Nearest town (towns.js, 4,220 rows) to a device position, by
+   straight-line distance. Returns {town, govId, distKm} or null when the
+   towns dataset is not loaded. The town is the finest origin the data
+   has — the answer still labels the start approximate. */
+function gtNearestTown(loc){
+  var d = townsData();
+  if(!d || !(d.towns || []).length) return null;
+  var best = null, bestD = Infinity;
+  (d.towns || []).forEach(function(tw){
+    if(tw.lat == null || tw.lon == null) return;
+    var dd = gtHaversineKm(loc.lat, loc.lng, tw.lat, tw.lon);
+    if(dd < bestD){ bestD = dd; best = tw; }
+  });
+  if(!best) return null;
+  return {town: best, govId: best.govId, distKm: bestD};
+}
+
+/* The getting-there answer from a DEVICE position (Update 2, item 4).
+   Same four sections as gtAnswerHTML, but the origin is the device:
+   (a) nearest departure hub by straight-line distance from the device
+   (the town's coords are never used as the origin); (b) the distance is
+   the straight-line device->place distance, labelled approximate — no
+   driving time is shown (there is no OSRM leg from a device position,
+   and inventing one would be wrong); (c) the distance-derived costs
+   (white-taxi fare, car fuel) use the device distance with the same
+   Cairo-tariff rule as the manual flow; the bus/microbus/train fares
+   are the ROUTE fares for the device's governorate -> the place's
+   governorate (they depend on the route, not on the capital), exactly
+   as in the manual flow; (d) parking + transport text are place-based,
+   unchanged. The start is labelled "من موقعك الحالي (تقريبي)" with the
+   nearest town and the accuracy, never a named governorate/city. */
+function gtAnswerHTMLDevice(placeId, loc, near){
+  var p = getPlace(placeId);
+  var d = getThereData();
+  if(!p || !d) return '<div class="panel gt-answer"><p class="muted">' + esc(t("gtNoData")) + '</p></div>';
+  var gov = gtGovById(near.govId);
+  var placeGovId = gtPlaceGovId(p);
+  var townName = near.town ? (lang==="ar" ? (near.town.nameAr||near.town.nameEn) : (near.town.nameEn||near.town.nameAr)) : "?";
+  var govName = gov ? L({ar:gov.nameAr, en:gov.nameEn}) : "?";
+  var distKm = (p.lat != null && p.lng != null) ? havKm(loc, {lat: p.lat, lng: p.lng}) : null;
+  var h = '<div class="panel gt-answer"><h3>🗺️ ' + esc(placeText(p,"name")) + '</h3>'
+    + '<p class="muted small">' + esc(t("gtFrom")) + ': ' + esc(botText("botLocFrom")) + ' — ' + esc(townName) + ' (' + esc(govName) + ')'
+    + (loc.accuracy != null ? ' • ' + esc(botText("botLocAccuracy").replace("{m}", String(loc.accuracy))) : '') + '</p>';
+  /* (a) nearest departure point */
+  h += '<h4>' + esc(t("gtDeparture")) + '</h4>';
+  if(!gov){
+    h += '<p>?</p>';
+  } else {
+    var dep = gtNearestHub(gov, {lat: loc.lat, lon: loc.lng});
+    if(dep.fallback){
+      h += '<p>🏛️ <b>' + esc(L({ar:dep.capital.nameAr, en:dep.capital.nameEn})) + '</b> — ' + esc(t("gtCapitalFallback")) + '</p>';
+    } else {
+      h += '<p>📍 <b>' + esc(L({ar:dep.hub.nameAr, en:dep.hub.nameEn})) + '</b> (' + esc(L({ar:dep.city.nameAr, en:dep.city.nameEn})) + ') — ' + (dep.hub.verified ? esc(t("gtVerified")) : esc(t("gtUnverified"))) + '</p>';
+      if(dep.distKm!=null) h += '<p class="muted small">' + esc(t("gtDirectDist")) + ': ' + esc(gtFmtKm(dep.distKm)) + '</p>';
+    }
+  }
+  /* (b) distance from the device position (straight-line, approximate) */
+  h += '<h4>' + esc(t("gtDistance")) + '</h4>';
+  if(distKm != null){
+    h += '<p><b>' + esc(gtFmtKm(distKm)) + '</b> <span class="muted small">(' + esc(t("gtApprox")) + ' — ' + esc(botText("botLocDistNote")) + ')</span></p>';
+  } else {
+    h += '<p>?</p>';
+  }
+  /* (c) costs by mode */
+  function costRow(label, valHtml){ return '<div class="gt-cost"><span>' + esc(label) + '</span><b>' + valHtml + '</b></div>'; }
+  function approx(basis){ return ' <span class="muted small">(' + esc(t("gtApprox")) + (basis ? ' — ' + esc(basis) : '') + ')</span>'; }
+  function range(c){ return fmt(c.lowEgp) + '–' + fmt(c.highEgp) + ' ' + t("egp"); }
+  h += '<h4>' + esc(t("gtCosts")) + '</h4>';
+  var sameGov = !!(placeGovId && near.govId === placeGovId);
+  var taxiApplies = !!(distKm != null && (near.govId === "cairo" || placeGovId === "cairo"));
+  var taxiFare = taxiApplies ? Math.round(15 + 4 * Math.max(0, distKm - 1)) : null;
+  function gtTaxiValue(){
+    if(taxiFare == null) return '?';
+    return '≈ ' + fmt(taxiFare) + ' ' + t("egp") + approx(t("gtTaxiBasis"));
+  }
+  if(sameGov){
+    var fuel = distKm != null ? Math.round(distKm*8/100*22.25) : null;
+    h += costRow(t("gtCarFuel"), fuel!=null ? fmt(fuel) + ' ' + t("egp") + approx(t("gtFuelBasis")) : '?');
+    h += costRow(t("gtBus"), '?');
+    h += costRow(t("gtMicrobus"), '?');
+    h += costRow(t("gtTrain"), '?');
+    h += costRow(t("gtTaxi"), gtTaxiValue());
+    h += '<p class="muted small">' + esc(t("gtLocalFaresNote")) + '</p>';
+  } else {
+    var pair = null;
+    (d.interGovernorate||[]).forEach(function(x){ if(x.from===near.govId && x.to===placeGovId) pair = x; });
+    if(!pair){
+      h += costRow(t("gtCarFuel"), '?') + costRow(t("gtBus"), '?') + costRow(t("gtMicrobus"), '?') + costRow(t("gtTrain"), '?') + costRow(t("gtTaxi"), gtTaxiValue());
+    } else {
+      var c = pair.cost;
+      h += costRow(t("gtCarFuel"), fmt(c.car.fuelEgp) + ' ' + t("egp") + approx(c.car.basis));
+      h += costRow(t("gtBus"), range(c.intercityBus) + approx(c.intercityBus.basis));
+      h += costRow(t("gtMicrobus"), range(c.microbus) + approx(c.microbus.basis));
+      h += costRow(t("gtTrain"), c.train ? range(c.train) + approx(c.train.basis) : '?');
+      h += costRow(t("gtTaxi"), gtTaxiValue());
+    }
+  }
+  h += '<p class="muted small">' + (taxiFare == null ? esc(t("gtTaxiNoTariff")) + '<br>' : '') + esc(t("gtUberWhy")) + '<br>' + esc(t("gtGtWhy")) + '</p>';
+  /* (d) nearest parking + transport text (place-based, unchanged) */
+  var pa = null;
+  (d.placeAccess||[]).forEach(function(x){ if(x.placeId===placeId) pa = x; });
+  h += '<h4>' + esc(t("gtParking")) + '</h4>';
+  if(pa){
+    if(pa.transportText) h += '<p>' + esc(L(pa.transportText)) + '</p>';
+    if(pa.parkingStatus==="no-parking-mapped-within-5km"){
+      h += '<p class="muted">' + esc(t("gtNoParking")) + '</p>';
+    } else if(pa.nearestParking){
+      var np = pa.nearestParking;
+      h += '<p>🅿️ <b>' + esc(np.name || "?") + '</b> — ' + (np.distanceM!=null ? esc(gtFmtDistM(np.distanceM)) : "?")
+        + '<br><span class="muted small">' + esc(t("gtFee")) + ': ' + esc(np.fee!=null ? np.fee : "?")
+        + ' • ' + esc(t("gtCapacity")) + ': ' + esc(np.capacity!=null ? np.capacity : "?") + '</span></p>';
+    } else {
+      h += '<p>?</p>';
+    }
+  } else {
+    h += '<p>?</p>';
+  }
+  h += gtOsmAttrHTML() + '</div>';
+  return h;
+}
+
+/* ---------- getting-there page (#/get-there, #/get-there/<placeId>) ---------- */
+var gtState = {govId:"", town:null, placeId:"", townQuery:"", placeQuery:""};
+var gtTownFiltered = [];
+function gtTownsForGov(govId){
+  var td = townsData(); if(!td) return [];
+  return (td.towns||[]).filter(function(x){ return x.govId===govId; });
+}
+function gtTownLabel(tw){
+  var name = lang==="ar" ? (tw.nameAr||tw.nameEn) : (tw.nameEn||tw.nameAr);
+  return name + (tw.placeType ? ' • ' + tw.placeType : '') + ' — ' + t("gtTownUnverified");
+}
+function gtTownListHTML(){
+  var gov = gtGovById(gtState.govId);
+  var q = gtNorm(gtState.townQuery);
+  var all = gtTownsForGov(gtState.govId).filter(function(tw){
+    if(!q) return true;
+    var hay = gtNorm((tw.nameAr||"") + " " + (tw.nameEn||"") + " " + (Array.isArray(tw.altNames) ? tw.altNames.join(" ") : (tw.altNames||"")));
+    return hay.indexOf(q) >= 0;
+  });
+  all.sort(function(a,b){ return String(a.nameAr||a.nameEn||"").localeCompare(String(b.nameAr||b.nameEn||""), "ar"); });
+  gtTownFiltered = all;
+  var cap = gov ? gtCapitalTown(gov) : null;
+  var html = "";
+  if(cap) html += '<button type="button" class="btn btn-ghost btn-block gt-town" data-gt-town="capital">🏛️ ' + esc(lang==="ar" ? (cap.nameAr||cap.nameEn) : (cap.nameEn||cap.nameAr)) + ' — ' + esc(t("gtCapitalOption")) + '</button>';
+  var shown = all.slice(0, 100);
+  html += shown.map(function(tw, i){
+    return '<button type="button" class="btn btn-ghost btn-block gt-town" data-gt-town="' + i + '">' + esc(gtTownLabel(tw)) + '</button>';
+  }).join("");
+  if(all.length > shown.length) html += '<p class="muted small">' + esc(t("gtMoreResults")) + ' (' + (all.length - shown.length) + ')</p>';
+  return html;
+}
+function gtPlaceListHTML(){
+  var q = gtNorm(gtState.placeQuery);
+  var all = places.filter(function(p){
+    if(!q) return true;
+    var hay = gtNorm(placeText(p,"name") + " " + (p.name&&p.name.en||"") + " " + L(p.city) + " " + L(p.gov));
+    return hay.indexOf(q) >= 0;
+  });
+  return all.slice(0, 30).map(function(p){
+    return '<button type="button" class="btn btn-ghost btn-block gt-place" data-gt-place="' + p.id + '">' + esc(placeText(p,"name")) + ' • ' + esc(L(p.city)) + '</button>';
+  }).join("");
+}
+function gtBindTownList(){
+  var list = document.getElementById("gt-town-list"); if(!list) return;
+  list.querySelectorAll("[data-gt-town]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var v = b.getAttribute("data-gt-town");
+      if(v==="capital"){ var g = gtGovById(gtState.govId); gtState.town = g ? gtCapitalTown(g) : null; }
+      else { gtState.town = gtTownFiltered[+v] || null; }
+      renderGetThere();
+    });
+  });
+}
+function gtBindPlaceList(){
+  var list = document.getElementById("gt-place-list"); if(!list) return;
+  list.querySelectorAll("[data-gt-place]").forEach(function(b){
+    b.addEventListener("click", function(){ gtState.placeId = b.getAttribute("data-gt-place"); renderGetThere(); });
+  });
+}
+function renderGetThere(placeId){
+  if(placeId) gtState.placeId = placeId;
+  var d = getThereData(), td = townsData();
+  if(!d || !td){
+    $("#view").innerHTML = '<div class="wrap"><section class="section"><h2>🗺️ ' + esc(t("gtPageTitle")) + '</h2><p class="muted">' + esc(t("gtLoading")) + '</p></section></div>';
+    loadUpdate2Data().then(function(){ renderGetThere(gtState.placeId || undefined); }).catch(function(){
+      $("#view").innerHTML = '<div class="wrap"><section class="section"><h2>🗺️ ' + esc(t("gtPageTitle")) + '</h2><p class="muted">' + esc(t("gtNoData")) + '</p><p><a class="btn" href="#/home">← ' + esc(t("home")) + '</a></p></section></div>';
+    });
+    return;
+  }
+  var govs = d.governorates || [];
+  var html = '<div class="wrap"><section class="section"><h2>🗺️ ' + esc(t("gtPageTitle")) + '</h2>';
+  /* step 1: governorate */
+  html += '<div class="panel"><label>' + esc(t("gtChooseGov")) + '</label><select id="gt-gov"><option value="">—</option>'
+    + govs.map(function(g){ return '<option value="' + g.id + '"' + (gtState.govId===g.id ? ' selected' : '') + '>' + esc(L({ar:g.nameAr, en:g.nameEn})) + '</option>'; }).join("")
+    + '</select></div>';
+  /* step 2: town (CSV picker — replaces the hub-city picker) */
+  if(gtState.govId){
+    html += '<div class="panel"><label>' + esc(t("gtChooseTown")) + '</label>'
+      + '<input id="gt-town-q" type="search" placeholder="' + esc(t("gtSearchTown")) + '" value="' + esc(gtState.townQuery) + '">'
+      + '<p class="muted small">' + esc(t("gtGovCaveat")) + '</p>'
+      + '<div id="gt-town-list">' + gtTownListHTML() + '</div></div>';
+  }
+  /* step 3: place (only when no placeId came from the hash / place page) */
+  if(gtState.town && !gtState.placeId){
+    html += '<div class="panel"><label>' + esc(t("gtChoosePlace")) + '</label>'
+      + '<input id="gt-place-q" type="search" placeholder="' + esc(t("gtSearchPlace")) + '" value="' + esc(gtState.placeQuery) + '">'
+      + '<div id="gt-place-list">' + gtPlaceListHTML() + '</div></div>';
+  }
+  /* step 4: answer */
+  if(gtState.town && gtState.placeId){
+    var pp = getPlace(gtState.placeId);
+    html += '<p class="muted">📍 ' + esc(pp ? placeText(pp,"name") : gtState.placeId) + '</p>'
+      + gtAnswerHTML(gtState.placeId, gtState.govId, gtState.town)
+      + '<p><button type="button" class="btn btn-ghost" id="gt-restart">↺ ' + esc(t("gtRestart")) + '</button></p>';
+  }
+  html += gtOsmAttrHTML() + '</section></div>';
+  $("#view").innerHTML = html;
+  try{ window.scrollTo(0,0); }catch(e){}
+  var gs = document.getElementById("gt-gov");
+  if(gs) gs.addEventListener("change", function(){ gtState.govId = gs.value; gtState.town = null; gtState.townQuery = ""; renderGetThere(); });
+  var tq = document.getElementById("gt-town-q");
+  if(tq) tq.addEventListener("input", function(){
+    gtState.townQuery = tq.value;
+    var list = document.getElementById("gt-town-list");
+    if(list){ list.innerHTML = gtTownListHTML(); gtBindTownList(); }
+  });
+  gtBindTownList();
+  var pq = document.getElementById("gt-place-q");
+  if(pq) pq.addEventListener("input", function(){
+    gtState.placeQuery = pq.value;
+    var list = document.getElementById("gt-place-list");
+    if(list){ list.innerHTML = gtPlaceListHTML(); gtBindPlaceList(); }
+  });
+  gtBindPlaceList();
+  var rs = document.getElementById("gt-restart");
+  if(rs) rs.addEventListener("click", function(){ gtState = {govId:"", town:null, placeId:"", townQuery:"", placeQuery:""}; renderGetThere(); });
+}
+
+/* ---------- getting-there FAB (NEW button beside .bot-fab — never touches #bot-fab / mountBot() / .bot-fab CSS) ---------- */
+function mountGetThereFab(){
+  if(document.getElementById("gt-fab")) return;
+  var b = document.createElement("button");
+  b.id = "gt-fab"; b.className = "gt-fab"; b.type = "button";
+  b.innerHTML = "🗺️"; b.title = t("gtTitle"); b.setAttribute("aria-label", t("gtTitle"));
+  b.addEventListener("click", function(){ location.hash = "#/get-there"; });
+  document.body.appendChild(b);
+}
+
+/* ---------- bot: mode first, then the getting-there flow ---------- */
+function botAskMode(){
+  bot.step = "mode";
+  botSay(esc(t("gtBotQMode")));
+  botSetInput('<div class="bot-chips">'
+    + '<button type="button" class="bot-chip" data-bot-act="mode-plan">'+esc(t("gtBotPlan"))+'</button>'
+    + '<button type="button" class="bot-chip" data-bot-act="mode-go">'+esc(t("gtBotGo"))+'</button>'
+    + '<button type="button" class="bot-chip" data-bot-act="mode-food">'+esc(t("mlBotFood"))+'</button>'
+    + '</div>');
+}
+function botGtEnsureData(next){
+  if(getThereData() && townsData()){ next(); return; }
+  botSay(esc(t("gtLoading")));
+  loadUpdate2Data().then(function(){ next(); }).catch(function(){
+    botSay(esc(t("gtNoData")));
+    botSetInput('<button type="button" class="btn btn-teal btn-block" data-bot-act="restart">↺ '+esc(botText("botStartOver"))+'</button>');
+  });
+}
+function botAskGtPlace(){
+  bot.step = "gt-place";
+  botSay(esc(t("gtBotQPlace")));
+  var opts = places.slice().sort(function(a,b){ return String(placeText(a,"name")).localeCompare(String(placeText(b,"name")), "ar"); })
+    .map(function(p){ return '<option value="' + p.id + '">' + esc(placeText(p,"name")) + ' • ' + esc(L(p.city)) + '</option>'; }).join("");
+  botSetInput('<select id="bot-gt-place">' + opts + '</select><button type="button" class="btn btn-teal btn-block" data-bot-act="gt-place-go">✓ ' + esc(botText("botContinue")) + '</button>');
+}
+function botAskGtGov(){
+  bot.step = "gt-gov";
+  botSay(esc(t("gtBotQGov")));
+  var d = getThereData();
+  var opts = (d ? d.governorates : []).map(function(g){ return '<option value="' + g.id + '">' + esc(L({ar:g.nameAr, en:g.nameEn})) + '</option>'; }).join("");
+  botSetInput('<p class="muted small">📍 ' + esc(botText("botLocPrompt")) + '</p>'
+    + '<button type="button" class="btn btn-teal btn-block" data-bot-act="gt-loc">' + esc(botText("botUseLoc")) + '</button>'
+    + '<select id="bot-gt-gov" style="margin-top:6px">' + opts + '</select><button type="button" class="btn btn-teal btn-block" data-bot-act="gt-gov-go">✓ ' + esc(botText("botContinue")) + '</button>'
+    + '<div class="bot-chips" style="margin-top:6px"><button type="button" class="bot-chip" data-bot-act="gt-skip-origin">' + esc(t("gtSkip")) + '</button></div>');
+}
+function botAskGtTown(){
+  bot.step = "gt-town";
+  botSay(esc(t("gtBotQTown")));
+  var towns = gtTownsForGov(bot.answers.gt.govId);
+  bot.answers.gt._towns = towns;
+  var gov = gtGovById(bot.answers.gt.govId);
+  var cap = gov ? gtCapitalTown(gov) : null;
+  var opts = (cap ? '<option value="capital">🏛️ ' + esc(lang==="ar" ? (cap.nameAr||cap.nameEn) : (cap.nameEn||cap.nameAr)) + ' — ' + esc(t("gtCapitalOption")) + '</option>' : '')
+    + towns.map(function(tw, i){ return '<option value="' + i + '">' + esc(gtTownLabel(tw)) + '</option>'; }).join("");
+  botSetInput('<p class="muted small">' + esc(t("gtGovCaveat")) + '</p><select id="bot-gt-town">' + opts + '</select><button type="button" class="btn btn-teal btn-block" data-bot-act="gt-town-go">✓ ' + esc(botText("botContinue")) + '</button>'
+    + '<div class="bot-chips" style="margin-top:6px"><button type="button" class="bot-chip" data-bot-act="gt-skip-origin">' + esc(t("gtSkip")) + '</button></div>');
+}
+/* The "use my location" tap in get-there mode (at the governorate
+   step). On success the device position becomes the START POINT: the
+   nearest town is found, and the answer is rendered from the device
+   (gtAnswerHTMLDevice) — the manual gov/town pick is skipped. On any
+   failure the manual governorate select stays on screen, unchanged. */
+function botGtUseLocation(){
+  botSay(esc(botText("botUseLoc")), "user");
+  botRequestLocation(function(loc){
+    var near = gtNearestTown(loc);
+    if(!near){ botSay(esc(botText("botLocNoTown"))); return; }
+    bot.deviceLoc = loc;
+    bot.answers.gt = bot.answers.gt || {};
+    bot.answers.gt.govId = near.govId; bot.answers.gt.town = near.town;
+    bot.answers.gt.deviceLoc = loc; bot.answers.gt.deviceNear = near;
+    /* Item 5: the place comes AFTER the origin now, so a device fix
+       lands on the place question (not the answer) unless a place is
+       already set. botGtShowAnswer still renders from the device
+       (gtAnswerHTMLDevice) once the place is picked. */
+    if(bot.answers.gt.placeId) botGtShowAnswer();
+    else botTypingThen(botAskGtPlace, 300);
+  }, function(reason){
+    botSay(esc(botLocFailText(reason)));
+  });
+}
+function botGtShowAnswer(){
+  var a = bot.answers.gt || {};
+  bot.step = "gt-answer";
+  botSetInput("");
+  botTypingThen(function(){
+    if(a.deviceLoc && a.deviceNear) botSay(gtAnswerHTMLDevice(a.placeId, a.deviceLoc, a.deviceNear));
+    else botSay(gtAnswerHTML(a.placeId, a.govId, a.town));
+    botSetInput('<button type="button" class="btn btn-teal btn-block" data-bot-act="restart">↺ ' + esc(botText("botStartOver")) + '</button>');
+  }, 300);
+}
+
 function mountBot(){
   if(!featureEnabled("bot")) return;
   if(document.getElementById("bot-fab")) return;
@@ -4154,7 +6785,7 @@ function botToggle(){
    my trips) were removed from the home screen; ONE gold pill button
    (opposite side from the bot FAB, same bottom row) opens this small
    menu instead. The pill shows the visible label t("pmPill")
-   ("خروجة أو رحلة") + a white circle with the compass; its accessible
+   ("نظّم رحلتك") + a white circle with the compass; its accessible
    name stays t("pmFab") ("خروجاتي"). The button shows on the home
    route only (body.route-home, set in route()).
    Menu items use the flows' own i18n titles for today (tdTitle) and trips
@@ -4224,12 +6855,13 @@ function planMenuGo(route){
 function botMsgsEl(){ return document.getElementById("bot-msgs"); }
 function botScroll(){ const m = botMsgsEl(); if(m) m.scrollTop = m.scrollHeight; }
 function botSay(html, who){
-  const m = botMsgsEl(); if(!m) return;
+  const m = botMsgsEl(); if(!m) return null;
   const div = document.createElement("div");
   div.className = "bot-msg" + (who==="user" ? " user" : "");
   div.innerHTML = html;
   m.appendChild(div);
   botScroll();
+  return div;
 }
 function botTypingThen(fn, ms){
   const m = botMsgsEl(); if(!m){ fn(); return; }
@@ -4246,9 +6878,14 @@ function botSetInput(html){
 }
 function botStart(){
   bot.answers = { types: [] }; bot.plan = null; bot.started = true; bot.step = "lang";
+  bot.foodShown = null; bot.foodPlaceId = null; bot.foodErrorEl = null;
+  /* [Update 2 item 4] the device position lives ONLY in memory, in this
+     object — it is never written to localStorage, a share link or a trip.
+     Restarting the bot forgets it. */
+  bot.deviceLoc = null; bot.foodOrigin = null;
   const m = botMsgsEl(); if(m) m.innerHTML = "";
   botSay(esc(botText("botWelcome")));
-  botAskLang();
+  botAskMode();
 }
 function botAskLang(){
   bot.step = "lang";
@@ -4313,11 +6950,44 @@ function botAskGroup(){
     + '<button type="button" class="bot-chip" data-bot-act="group" data-bot-val="family">'+esc(botText("botGroupFamily"))+'</button>'
     + '<button type="button" class="bot-chip" data-bot-act="group" data-bot-val="friends">'+esc(botText("botGroupFriends"))+'</button></div>');
 }
+/* Bot plan-mode meals (owner 2026-11-29): the bot plan shows meals with
+   the SAME rules as the planner (buildBuilderMeals): 3 meals/day on
+   multi-day plans (lunch only on a 1-day plan), anchors first/mid/last
+   stop of each day, ONE shared used-set across the whole plan
+   (brand-dedupe: no repeated brand on consecutive meals), cuisine
+   "any" (the bot asks no cuisine). Distances come from the dataset
+   (mealDistText); the approximate-location label comes from
+   directionsBtn via mealDirectionsHTML, exactly as in the planner rows.
+   While the dataset loads, restaurant is null + loading:true and the
+   row shows the loading line (or the honest note after give-up). */
+function botPlanMeals(plan){
+  var data = restaurantsData();
+  var slots = builderMealSlots(plan.days);
+  var used = {};
+  /* A0: same as the planner — the shared variety module seeds `used`
+     with the restaurants this user was served in recent bot plans for
+     these inputs (plan._mealExclude, set by botGeneratePlan), so a new
+     bot plan picks different restaurants. */
+  (plan._mealExclude || []).forEach(function(k){ if(k) used[k] = true; });
+  var out = (plan.daysPlan || []).map(function(day){
+    var ids = (day || []).map(function(x){ return x.p.id; });
+    var anchors = builderDayMealAnchors(ids);
+    return slots.map(function(meal){
+      var pid = anchors[meal] || null;
+      var p = pid ? mealPickVariedUsed(pid, "any", used) : null;
+      var rec = p && p.best ? p.best : null;
+      return { meal: meal, placeId: pid, cuisine: "any",
+        restaurant: rec ? mealRestaurantRec(rec) : null, loading: !data };
+    });
+  });
+  return out;
+}
 function botResultHTML(plan){
   const a = bot.answers;
   const typeNames = a.types.map(function(id){ const c = catOf(id); return c ? L(c.name) : id; }).join("، ");
   let h = '<div class="bot-plan"><h3>✨ '+esc(botText("botPlanTitle"))+'</h3>'
-    + '<p class="muted small">'+a.days+' '+esc(botText("botDays"))+' • '+esc(botText("botGroup"+cap(a.group)))+' • '+esc(typeNames)+'</p>';
+    + '<p class="muted small">'+a.days+' '+esc(botText("botDays"))+' • '+esc(botText("botGroup"+cap(a.group)))+' • '+esc(typeNames)+'</p>'
+    + (plan.exhausted ? varietyNoteHTML() : '');
   plan.daysPlan.forEach(function(day, i){
     const cities = [];
     day.forEach(function(x){ const c = L(x.p.city); if(cities.indexOf(c)<0) cities.push(c); });
@@ -4328,6 +6998,10 @@ function botResultHTML(plan){
       }).join("") + '</ul>';
     } else {
       h += '<div class="muted">🌴 '+esc(botText("botFreeDay"))+'</div>';
+    }
+    var dayMeals = (plan._meals && plan._meals[i]) || [];
+    if(dayMeals.length){
+      h += '<div class="bot-meals">' + dayMeals.map(function(mr){ return mealRowHTML(mr, {}); }).join("") + '</div>';
     }
     h += '</div>';
   });
@@ -4350,7 +7024,21 @@ function botGenerate(){
       return;
     }
     bot.plan = plan;
-    botSay(botResultHTML(plan));
+    plan._meals = botPlanMeals(plan);
+    /* A0: the meals served by this bot plan go into the module history,
+       so the next bot plan picks different restaurants. */
+    if(plan._historyKey) varietyRecordMeals(varietyUserId(), plan._historyKey, mealKeysOf(plan._meals));
+    var planMsgEl = botSay(botResultHTML(plan));
+    /* Meals refresh in place when the dataset lands (or gives up):
+       the plan itself never waits on the load. */
+    if(!restaurantsData() && typeof mealsAfterLoad === "function"){
+      mealsAfterLoad(function(){
+        if(!bot.plan || bot.plan !== plan) return;
+        plan._meals = botPlanMeals(plan);
+        if(plan._historyKey) varietyRecordMeals(varietyUserId(), plan._historyKey, mealKeysOf(plan._meals));
+        if(planMsgEl && planMsgEl.parentNode) planMsgEl.innerHTML = botResultHTML(plan);
+      });
+    }
     botSetInput('<button type="button" class="btn btn-teal btn-block" data-bot-act="add-plan">🧳 '+esc(botText("botAddToPlanner"))+'</button>'
       + '<button type="button" class="btn btn-ghost btn-block" data-bot-act="restart" style="margin-top:6px">↺ '+esc(botText("botStartOver"))+'</button>');
   }, 600);
@@ -4359,6 +7047,11 @@ function botAddToPlanner(){
   const plan = bot.plan; if(!plan) return;
   plan.placeIds.forEach(function(id){ tripSel.add(id); });
   LS.set("tripSel", [...tripSel]);
+  /* [FIX determinism] explicit user action ("add this bot plan to the
+     planner"): these seeds survive the next planner open. Without the
+     flag, renderPlanner() clears leftover picks — so a bot plan added
+     in an earlier session can never silently seed a later build. */
+  tripSelKeepForBuild = true;
   toast(t("botAdded"));
   location.hash = "#/planner";
   setTimeout(function(){ try{ buildAutoTrip(); }catch(e){} }, 150);
@@ -4373,6 +7066,499 @@ function botSetLang(code){
   const bt = document.getElementById("bot-title"); if(bt) bt.textContent = t("botTitle");
   const fab = document.getElementById("bot-fab"); if(fab) fab.title = t("botTitle");
 }
+/* ---------- meals in the bot (MasrGuide Update 2 Preview 1, worker C) ----------
+   APPLIES AFTER worker B: anchored on B's mode-go chip
+   '<button type="button" class="bot-chip" data-bot-act="mode-go">'+esc(t("gtBotGo"))+'</button>'.
+   Adds a third chip "عايز أكل قريب من مكان" (mode-food). Owner 03:46:
+   the flow asks for GPS right away (botFoodStart) and lists the 3
+   nearest restaurants to the device position; the place select is only
+   the fallback when location is denied / unavailable / times out.
+   Guided only — no free-text NLP is built.
+   NEVER touches mountBot() or .bot-fab. Insert these two functions right
+   before `function botPanelClick(e){`. The chip + the botPanelClick
+   branches are applied by apply-meals-bot.py. */
+/* ---------- device location (Update 2, item 4 — owner 2026-11-29) ----
+   navigator.geolocation, asked ONLY on a USER TAP (never on page load,
+   never on bot open, never automatically). The position stays IN THE
+   BROWSER ONLY: it lives in bot.deviceLoc (memory, cleared by botStart)
+   and is never written to localStorage, never sent in any request, never
+   logged, never put in a share link or a saved trip (those carry place
+   ids only).
+   [Geolocation fix 2026-11-29 — owner iPhone: the tap showed
+   denied/unavailable] The own backstop timer (_locTimeoutMs, 20s,
+   raised from 10s) is armed only once the permission state is known,
+   so it never counts the time the iOS permission prompt is open (the
+   permission query runs in parallel — never before the
+   getCurrentPosition call, which must stay synchronous in the tap
+   handler). If the Permissions API is absent, the 20s timer is armed
+   at once. The browser's timeout option alone is not enough — a stuck
+   provider must fall back to the manual pick with a clear message, not
+   spin forever. Options: enableHighAccuracy FALSE first (faster and
+   more reliable on iPhone), native timeout ~15s, maximumAge ~60s (a
+   recent cached fix is fine). One retry with enableHighAccuracy TRUE,
+   only on TIMEOUT. Test seam: setLocTimeout(ms). */
+var _locTimeoutMs = 20000;
+var _locNativeTimeoutMs = 15000;
+var _locMaxAgeMs = 60000;
+function setLocTimeout(ms){ _locTimeoutMs = Math.max(0, +ms || 0); }
+/* Egypt, roughly: lat 22.0–31.7, lng 24.7–36.9. A position outside it is
+   refused plainly (no distances computed from outside Egypt). */
+function botLocInEgypt(lat, lng){
+  return lat >= 22.0 && lat <= 31.7 && lng >= 24.7 && lng <= 36.9;
+}
+/* In-app browsers (WhatsApp, Facebook, Instagram, Line, Telegram, or a
+   bare iOS WebView) often block geolocation entirely. Detected from the
+   user agent so the failure message can tell the user to open the link
+   in Safari. An iOS WebView is an iPhone/iPad UA without "Safari/". */
+function botIsInAppBrowser(){
+  var ua = (typeof navigator !== "undefined" && navigator.userAgent) || "";
+  if(/WhatsApp|FBAN|FBAV|Instagram|Telegram/i.test(ua)) return true;
+  if(/\bLine\b/i.test(ua)) return true;
+  if(/iPhone|iPad|iPod/i.test(ua) && ua.indexOf("Safari/") === -1) return true;
+  return false;
+}
+function botRequestLocation(ok, fail){
+  if(!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== "function"){ fail("unsupported"); return; }
+  var done = false;
+  var timer = null;
+  var attempt = 0;
+  var timerArmed = false;
+  function armTimer(){
+    if(timerArmed || done) return; timerArmed = true;
+    clearTimeout(timer);
+    timer = setTimeout(function(){ if(done) return; done = true; fail("timeout"); }, _locTimeoutMs);
+  }
+  function request(){
+    attempt++;
+    var myAttempt = attempt;
+    var highAccuracy = myAttempt > 1; /* first try low accuracy; retry (TIMEOUT only) high accuracy */
+    try{
+      navigator.geolocation.getCurrentPosition(function(pos){
+        if(done || myAttempt !== attempt) return; done = true; clearTimeout(timer);
+        var c = pos && pos.coords;
+        if(!c || c.latitude == null || c.longitude == null){ fail("unavailable"); return; }
+        if(!botLocInEgypt(c.latitude, c.longitude)){ fail("outside"); return; }
+        ok({lat: c.latitude, lng: c.longitude, accuracy: (c.accuracy == null ? null : Math.round(c.accuracy))});
+      }, function(err){
+        if(done || myAttempt !== attempt) return;
+        if(err && err.code === 3 && myAttempt === 1){
+          /* One retry, high accuracy, TIMEOUT only. Permission is
+             already known (the user granted), so arm the backstop now. */
+          timerArmed = false; armTimer();
+          request(); return;
+        }
+        done = true; clearTimeout(timer);
+        if(err && err.code === 1) fail("denied");
+        else if(err && err.code === 3) fail("timeout");
+        else fail("unavailable");
+      }, {enableHighAccuracy: highAccuracy, timeout: _locNativeTimeoutMs, maximumAge: _locMaxAgeMs});
+    }catch(e){ if(!done){ done = true; clearTimeout(timer); fail("unavailable"); } }
+  }
+  /* Arm the own backstop only once the permission state is known, so it
+     never counts the time the iOS prompt is open. The query runs in
+     parallel (never before the getCurrentPosition call, which stays
+     synchronous in the tap handler). Fallback: no Permissions API →
+     arm the 20s timer at once. Safety: if the change event never
+     fires, arm after 30s so a stuck provider still times out. */
+  var permSettled = false;
+  function armOnce(){ if(!permSettled){ permSettled = true; armTimer(); } }
+  try{
+    if(navigator.permissions && typeof navigator.permissions.query === "function"){
+      navigator.permissions.query({name: "geolocation"}).then(function(st){
+        if(!st || st.state === "granted" || st.state === "denied") return armOnce();
+        var settled = false;
+        function onChange(){
+          if(settled) return; settled = true;
+          try{ st.removeEventListener("change", onChange); }catch(e){}
+          armOnce();
+        }
+        var attached = false;
+        try{
+          if(typeof st.addEventListener === "function"){ st.addEventListener("change", onChange); attached = true; }
+          else if("onchange" in st){ st.onchange = onChange; attached = true; }
+        }catch(e){}
+        if(!attached) return armOnce();
+        if(st.state === "granted" || st.state === "denied"){ settled = true; return armOnce(); }
+        setTimeout(function(){ if(!settled){ settled = true; armOnce(); } }, 30000);
+      }).catch(function(){ armOnce(); });
+    } else armOnce();
+  }catch(e){ armOnce(); }
+  request();
+}
+/* The failure text for a location error: the reason's own message,
+   plus a tiny visible diagnostic with the reason code (no location
+   data) so the owner can tell which error the phone returned — 1
+   denied, 2 unavailable, 3 timeout — plus, in an in-app browser, the
+   "open in Safari" hint. "outside" and "unsupported" are not
+   geolocation errors, so they get their own message with no code and
+   no Safari hint, and "outside" is never reported as denied. */
+function botLocFailText(reason){
+  var txt, code;
+  if(reason === "timeout"){ txt = botText("botLocTimeout"); code = 3; }
+  else if(reason === "outside") return botText("botLocOutside");
+  else if(reason === "unsupported") return botText("botLocUnsupported");
+  else if(reason === "unavailable"){ txt = botText("botLocUnavailable"); code = 2; }
+  else { txt = botText("botLocDenied"); code = 1; }
+  var out = txt + " " + botText("botLocCode").replace("{n}", String(code));
+  if(botIsInAppBrowser()) out += " " + botText("botLocInApp");
+  return out;
+}
+/* All restaurants in the dataset, by device distance (nearest first).
+   Same record shape as the place lists (mealRestaurantRec), with
+   distanceM REPLACED by the distance from the device. Deduped by osmId
+   (the same restaurant can sit in several place entries) — the nearest
+   instance wins. Pure: reads the dataset + the given position only. */
+function botFoodDeviceCandidates(loc){
+  var data = restaurantsData();
+  if(!data) return [];
+  var byId = {};
+  (data.restaurantsByPlace || []).forEach(function(e){
+    (e.restaurants || []).forEach(function(r){
+      if(r.lat == null || r.lng == null) return;
+      var dM = Math.round(havKm(loc, {lat: r.lat, lng: r.lng}) * 1000);
+      var k = String(r.osmId || (r.name && (r.name.ar || r.name.en)) || "");
+      if(!k) return;
+      if(!byId[k] || dM < byId[k].distanceM) byId[k] = {rec: r, distanceM: dM};
+    });
+  });
+  var out = Object.keys(byId).map(function(k){
+    var it = byId[k]; var rec = mealRestaurantRec(it.rec); rec.distanceM = it.distanceM; return rec;
+  });
+  out.sort(function(a, b){
+    var da = a.distanceM == null ? 1e9 : a.distanceM, db = b.distanceM == null ? 1e9 : b.distanceM;
+    if(da !== db) return da - db;
+    var oa = String(a.osmId || ""), ob = String(b.osmId || "");
+    return oa < ob ? -1 : oa > ob ? 1 : 0;
+  });
+  return out;
+}
+/* The bot food list for a DEVICE position: exactly 3 restaurants (or
+   fewer when the data has fewer), nearest first. Same shown-set +
+   module-history rules as the place list (botFoodListHTML): the first
+   batch is always the nearest 3; "show more" never repeats a restaurant
+   already shown in this conversation or an earlier one (scope key
+   "__device__"). No pinning — a device position has no plan meal. */
+function botFoodDeviceListHTML(){
+  var loc = bot.deviceLoc;
+  if(!loc) return '<span class="muted small">' + esc(botText("mlBotFoodNone")) + '</span>';
+  var sorted = botFoodDeviceCandidates(loc);
+  if(!sorted.length) return '<span class="muted small">' + esc(botText("mlBotFoodNone")) + '</span>';
+  var shown = bot.foodShown || {};
+  var firstBatch = Object.keys(shown).length === 0;
+  var excludeKeys = {};
+  Object.keys(shown).forEach(function(k){ excludeKeys[k] = true; });
+  if(!firstBatch){
+    try{
+      varietyShownMeals(varietyUserId(), varietyHistoryKey("bot-food", ["__device__"]))
+        .forEach(function(k){ excludeKeys[k] = true; });
+    }catch(e){}
+  }
+  var rest = sorted.filter(function(r){ return !excludeKeys[mealRestKey(r)]; });
+  var three = rest.slice(0, 3);
+  if(!three.length) return '<span class="muted small">' + esc(botText("mlFoodNoMore")) + '</span>';
+  three.forEach(function(r){ shown[mealRestKey(r)] = true; });
+  bot.foodShown = shown;
+  try{
+    varietyRecord(varietyUserId(), varietyHistoryKey("bot-food", ["__device__"]), [],
+      three.map(function(r){ return mealRestKey(r); }).filter(Boolean));
+  }catch(e){}
+  var h = '<div class="bot-food"><b>🍽️ ' + esc(botText("mlBotFoodTop")) + '</b><ul>'
+    + three.map(function(r){
+        return '<li><b>' + esc(mealRestName(r)) + '</b> — ' + esc(mealCuisineText(r))
+          + (r.distanceM != null ? ' • ' + esc(mealDistText(r)) : '')
+          + ' ' + mealDirectionsHTML(r, null) + '</li>';
+      }).join("") + '</ul></div>';
+  return h;
+}
+function botFoodDeviceRemaining(){
+  if(!restaurantsData() || !bot.deviceLoc) return 0;
+  var shown = bot.foodShown || {};
+  var extra = {};
+  try{
+    varietyShownMeals(varietyUserId(), varietyHistoryKey("bot-food", ["__device__"]))
+      .forEach(function(k){ extra[k] = true; });
+  }catch(e){}
+  var n = 0;
+  botFoodDeviceCandidates(bot.deviceLoc).forEach(function(r){
+    var k = mealRestKey(r);
+    if(!shown[k] && !extra[k]) n++;
+  });
+  return n;
+}
+function botSetFoodInputDevice(){
+  var h = '';
+  if(botFoodDeviceRemaining() > 0)
+    h += '<button type="button" class="btn btn-teal btn-block" data-bot-act="food-more">➕ ' + esc(botText("mlFoodMore")) + '</button>';
+  h += '<button type="button" class="btn btn-ghost btn-block" data-bot-act="restart" style="margin-top:6px">↺ ' + esc(botText("botStartOver")) + '</button>';
+  botSetInput(h);
+}
+/* Render the bot food answer for the DEVICE position. Same load/error
+   shape as botFoodRender: if the dataset is not loaded yet, load it and
+   replace the loading line when it lands; on give-up / failure show the
+   error + retry (never a forever spinner). */
+function botFoodRenderDevice(replaceEl){
+  if(!bot.deviceLoc){ botSay(esc(botText("mlBotFoodNone"))); return; }
+  if(restaurantsData()){
+    var h = botFoodDeviceListHTML();
+    if(replaceEl && replaceEl.parentNode) replaceEl.innerHTML = h;
+    else botSay(h);
+    botSetFoodInputDevice();
+    return;
+  }
+  var el = replaceEl || botSay('<span class="muted small">⏳ ' + esc(t("mlLoading")) + '</span>');
+  if(replaceEl && replaceEl.parentNode)
+    el.innerHTML = '<span class="muted small">⏳ ' + esc(t("mlLoading")) + '</span>';
+  var settled = false;
+  mealsAfterLoad(function(){
+    if(restaurantsData()){
+      if(settled) return; settled = true;
+      if(el && el.parentNode) el.innerHTML = botFoodDeviceListHTML();
+      botSetFoodInputDevice();
+    } else if(_mealsGaveUp){
+      if(el && el.parentNode) el.innerHTML = '<span class="muted small">⚠️ ' + esc(t("mlLoadFailed")) + '</span>';
+      bot.foodErrorEl = el; bot.foodPlaceId = null;
+      botSetInput('<button type="button" class="btn btn-teal btn-block" data-bot-act="food-retry">↻ ' + esc(t("mlRetry")) + '</button>'
+        + '<button type="button" class="btn btn-ghost btn-block" data-bot-act="restart" style="margin-top:6px">↺ ' + esc(botText("botStartOver")) + '</button>');
+    }
+  });
+}
+/* The device-food answer header: nearest restaurants + the start
+   labelled "من موقعك الحالي (تقريبي)" + the literal "الموقع تقريبي"
+   label + the accuracy. Shared by the GPS-first entry (botFoodStart)
+   and the "use my location" retry tap (botFoodUseLocation). */
+function botFoodDeviceHeaderHTML(loc){
+  return '<b>📍 ' + esc(botText("botLocFoodNear")) + '</b> <span class="muted small">'
+    + esc(botText("botLocFrom"))
+    + ' • ' + esc(botText("botLocApprox"))
+    + (loc.accuracy != null ? ' • ' + esc(botText("botLocAccuracy").replace("{m}", String(loc.accuracy))) : '')
+    + '</span>';
+}
+/* Owner spec 2026-11-29 03:46: entering the food flow asks for the
+   browser GPS RIGHT AWAY — the place picker is ONLY the fallback when
+   location is denied / unavailable / times out (a short Arabic line
+   says why, then the picker appears). No location is stored or sent
+   anywhere: bot.deviceLoc lives in memory only (botStart clears it). */
+function botFoodStart(){
+  bot.foodOrigin = null; bot.deviceLoc = null;
+  bot.foodPlaceId = null; bot.foodShown = {}; bot.foodErrorEl = null;
+  var locatingEl = botSay('<span class="muted small">⏳ ' + esc(botText("botLocAsking")) + '</span>');
+  botRequestLocation(function(loc){
+    bot.deviceLoc = loc; bot.foodOrigin = "device";
+    if(locatingEl && locatingEl.parentNode) locatingEl.remove();
+    botSay(botFoodDeviceHeaderHTML(loc));
+    botFoodRenderDevice();
+  }, function(reason){
+    if(locatingEl && locatingEl.parentNode) locatingEl.innerHTML = esc(botLocFailText(reason));
+    botAskFoodPlace();
+  });
+}
+/* The "use my location" tap in food mode (retry from the fallback
+   picker). On success the answer is the 3 nearest restaurants to the
+   device position (accuracy shown); on any failure the manual place
+   pick stays on screen, unchanged. */
+function botFoodUseLocation(){
+  botSay(esc(botText("botUseLoc")), "user");
+  botRequestLocation(function(loc){
+    bot.deviceLoc = loc; bot.foodOrigin = "device";
+    bot.foodPlaceId = null; bot.foodShown = {}; bot.foodErrorEl = null;
+    botSay(botFoodDeviceHeaderHTML(loc));
+    botFoodRenderDevice();
+  }, function(reason){
+    botSay(esc(botLocFailText(reason)));
+  });
+}
+function botAskFoodPlace(){
+  bot.step = "food-place";
+  botSay(esc(botText("mlBotFoodQ")));
+  var list = places.slice().sort(function(a, b){
+    return placeText(a, "name").localeCompare(placeText(b, "name"), lang === "ar" ? "ar" : "en");
+  });
+  botSetInput('<p class="muted small">📍 ' + esc(botText("botLocPrompt")) + '</p>'
+    + '<button type="button" class="btn btn-teal btn-block" data-bot-act="food-loc">' + esc(botText("botUseLoc")) + '</button>'
+    + '<select id="bot-food-place" style="margin-top:6px">'
+    + list.map(function(p){
+        return '<option value="' + esc(p.id) + '">' + esc(placeText(p, "name")) + ' — ' + esc(L(p.city)) + '</option>';
+      }).join("")
+    + '</select><button type="button" class="btn btn-teal btn-block" data-bot-act="food-go">✓ ' + esc(botText("botContinue")) + '</button>');
+}
+/* The bot's food pick for a place. Precedence (owner 2026-11-29):
+   (1) a SAVED TRIP's meal at this place — the bot and the plan never
+   disagree about where to eat; (2) the CURRENT plan's meal at this
+   place — the bot plan just built (bot.plan._meals) or the planner
+   build on screen (window._lastBuilder._meals); (3) otherwise the same
+   mealPickVaried logic the plan uses (best overall with an empty
+   used-set). Returns {restaurant (meal record shape), cuisine,
+   fromTrip, fromPlan}. */
+function botFoodPickForPlace(pid){
+  var found = null, fromPlan = false;
+  try{
+    getTrips().forEach(function(tr){
+      (tr.days || []).forEach(function(d){
+        (d.meals || []).forEach(function(mr){
+          if(!found && mr && mr.placeId === pid && mr.restaurant) found = mr;
+        });
+      });
+    });
+  }catch(e){}
+  if(found) return { restaurant: found.restaurant, cuisine: found.cuisine || "any", fromTrip: true, fromPlan: false };
+  try{
+    var sources = [];
+    if(bot.plan && bot.plan._meals) sources.push(bot.plan._meals);
+    if(window._lastBuilder && window._lastBuilder._meals) sources.push(window._lastBuilder._meals);
+    sources.forEach(function(days){
+      (days || []).forEach(function(day){
+        (day || []).forEach(function(mr){
+          if(!found && mr && mr.placeId === pid && mr.restaurant){ found = mr; fromPlan = true; }
+        });
+      });
+    });
+  }catch(e){}
+  if(found) return { restaurant: found.restaurant, cuisine: found.cuisine || "any", fromTrip: false, fromPlan: fromPlan };
+  var pick = mealPickVaried(pid, "any", {});
+  if(!pick.best) return { restaurant: null, cuisine: "any", fromTrip: false, fromPlan: false };
+  return { restaurant: mealRestaurantRec(pick.best), cuisine: "any", fromTrip: false, fromPlan: false };
+}
+/* Nearest-first order for the bot food answer: distance ascending,
+   unknown distance last, osmId as the deterministic tie-break. (The
+   planner's meal pick keeps its name-quality tiers; the bot food answer
+   is the "3 nearest restaurants" list, so it is distance-first.) */
+function botFoodSortNearest(list){
+  return (list || []).slice().sort(function(a, b){
+    var da = a.distanceM == null ? 1e9 : a.distanceM, db = b.distanceM == null ? 1e9 : b.distanceM;
+    if(da !== db) return da - db;
+    var oa = String(a.osmId || ""), ob = String(b.osmId || "");
+    return oa < ob ? -1 : oa > ob ? 1 : 0;
+  });
+}
+/* The bot food list for a place: exactly 3 restaurants (or fewer when
+   the place has fewer), nearest first. The saved-trip / current-plan
+   meal is pinned FIRST (marked ★) when one exists; the rest are the
+   nearest not already shown. bot.foodShown tracks every restaurant
+   shown for this place in this conversation, so "show more" returns
+   the NEXT 3 with no repeats. Returns the list HTML (or the honest
+   no-restaurant note). Pure render except for marking the shown set. */
+function botFoodListHTML(pid){
+  var p = getPlace(pid);
+  var plan = botFoodPickForPlace(pid);
+  var pick = mealRestaurants(pid, "any");
+  if(!pick.best) return '<span class="muted small">' + esc(botText("mlBotFoodNone")) + '</span>';
+  var shown = bot.foodShown || {};
+  /* A0: the first batch is always the nearest 3 (same order every time
+     for the same inputs). "Show more" never repeats a restaurant already
+     shown — in this conversation OR in an earlier one for this place
+     (the shared variety module's history). */
+  var firstBatch = Object.keys(shown).length === 0;
+  var excludeKeys = {};
+  Object.keys(shown).forEach(function(k){ excludeKeys[k] = true; });
+  if(!firstBatch){
+    try{
+      varietyShownMeals(varietyUserId(), varietyHistoryKey("bot-food", [pid]))
+        .forEach(function(k){ excludeKeys[k] = true; });
+    }catch(e){}
+  }
+  var sorted = botFoodSortNearest(pick.list);
+  var top = null;
+  if(plan.restaurant && (plan.fromTrip || plan.fromPlan) && !excludeKeys[mealRestKey(plan.restaurant)]) top = plan.restaurant;
+  var rest = sorted.filter(function(r){
+    return !excludeKeys[mealRestKey(r)] && (!top || mealRestKey(r) !== mealRestKey(top));
+  });
+  var three = (top ? [top] : []).concat(rest.slice(0, top ? 2 : 3).map(mealRestaurantRec));
+  if(!three.length) return '<span class="muted small">' + esc(botText("mlFoodNoMore")) + '</span>';
+  three.forEach(function(r){ shown[mealRestKey(r)] = true; });
+  bot.foodShown = shown;
+  /* Record this batch in the module history (meal keys, keyed by place),
+     so a later conversation's "show more" never repeats it either. */
+  try{
+    varietyRecord(varietyUserId(), varietyHistoryKey("bot-food", [pid]), [],
+      three.map(function(r){ return mealRestKey(r); }).filter(Boolean));
+  }catch(e){}
+  var h = '<div class="bot-food"><b>🍽️ ' + esc(botText("mlBotFoodTop")) + '</b><ul>'
+    + three.map(function(r, i){
+        var note = "";
+        if(i === 0 && plan.fromTrip) note = ' <span class="muted small">★ ' + esc(t("mlBotFoodPlan")) + '</span>';
+        else if(i === 0 && plan.fromPlan) note = ' <span class="muted small">★ ' + esc(t("mlBotFoodPlanCur")) + '</span>';
+        return '<li><b>' + esc(mealRestName(r)) + '</b> — ' + esc(mealCuisineText(r))
+          + (r.distanceM != null ? ' • ' + esc(mealDistText(r)) : '')
+          + ' ' + mealDirectionsHTML(r, p) + note + '</li>';
+      }).join("") + '</ul></div>';
+  return h;
+}
+/* How many restaurants at this place are still unshown (for the
+   "show more" button). 0 when the data is not loaded yet. A0: counts
+   against the union of this conversation's shown set and the module
+   history for this place. */
+function botFoodRemaining(pid){
+  if(!restaurantsData()) return 0;
+  var shown = bot.foodShown || {};
+  var pick = mealRestaurants(pid, "any");
+  var n = 0;
+  var extra = {};
+  try{
+    varietyShownMeals(varietyUserId(), varietyHistoryKey("bot-food", [pid]))
+      .forEach(function(k){ extra[k] = true; });
+  }catch(e){}
+  (pick.list || []).forEach(function(r){
+    var k = mealRestKey(r);
+    if(!shown[k] && !extra[k]) n++;
+  });
+  return n;
+}
+function botSetFoodInput(pid){
+  var h = '';
+  if(botFoodRemaining(pid) > 0)
+    h += '<button type="button" class="btn btn-teal btn-block" data-bot-act="food-more">➕ ' + esc(botText("mlFoodMore")) + '</button>';
+  h += '<button type="button" class="btn btn-ghost btn-block" data-bot-act="restart" style="margin-top:6px">↺ ' + esc(botText("botStartOver")) + '</button>';
+  botSetInput(h);
+}
+/* Render the bot food answer for a place. If the dataset is not loaded
+   yet, this LOADS it (mealsEnsure -> loadUpdate2Data, the same loader
+   the planner uses) and REPLACES the loading line with the answer when
+   it lands — the old code showed "جارٍ تحميل المطاعم…" and returned
+   forever (owner bug 2026-11-29). If the load gives up (8s, the Preview
+   1 honest give-up), the message becomes a clear error + a retry
+   button; a late arrival still replaces the error with the answer.
+   replaceEl: when retrying, the error message itself is replaced. */
+function botFoodRender(pid, replaceEl){
+  var p = getPlace(pid);
+  if(!p){ botSay(esc(botText("mlBotFoodNone"))); return; }
+  if(restaurantsData()){
+    var h = botFoodListHTML(pid);
+    if(replaceEl && replaceEl.parentNode) replaceEl.innerHTML = h;
+    else botSay(h);
+    botSetFoodInput(pid);
+    return;
+  }
+  var el = replaceEl || botSay('<span class="muted small">⏳ ' + esc(t("mlLoading")) + '</span>');
+  if(replaceEl && replaceEl.parentNode)
+    el.innerHTML = '<span class="muted small">⏳ ' + esc(t("mlLoading")) + '</span>';
+  var settled = false;
+  mealsAfterLoad(function(){
+    if(restaurantsData()){
+      if(settled) return; settled = true;
+      if(el && el.parentNode) el.innerHTML = botFoodListHTML(pid);
+      botSetFoodInput(pid);
+    } else if(_mealsGaveUp){
+      /* Don't settle: a late arrival can still replace the error. */
+      if(el && el.parentNode) el.innerHTML = '<span class="muted small">⚠️ ' + esc(t("mlLoadFailed")) + '</span>';
+      bot.foodErrorEl = el; bot.foodPlaceId = pid;
+      botSetInput('<button type="button" class="btn btn-teal btn-block" data-bot-act="food-retry">↻ ' + esc(t("mlRetry")) + '</button>'
+        + '<button type="button" class="btn btn-ghost btn-block" data-bot-act="restart" style="margin-top:6px">↺ ' + esc(botText("botStartOver")) + '</button>');
+    }
+  });
+}
+function botFoodGo(){
+  var selEl = document.getElementById("bot-food-place");
+  var pid = selEl ? selEl.value : "";
+  var p = getPlace(pid);
+  if(!p){ botSay(esc(botText("mlBotFoodNone"))); return; }
+  botSay(esc(placeText(p, "name")), "user");
+  botSetInput("");
+  bot.foodPlaceId = pid;
+  bot.foodShown = {};
+  bot.foodErrorEl = null;
+  botTypingThen(function(){ botFoodRender(pid); }, 300);
+}
+
 function botPanelClick(e){
   const el = e.target && e.target.closest ? e.target.closest("[data-bot-act]") : null;
   if(!el) return;
@@ -4383,6 +7569,58 @@ function botPanelClick(e){
     botSay(esc(l.native||l.name), "user");
     botSetLang(val);
     botTypingThen(botAskDays, 300);
+  }
+  else if(act==="mode-plan"){
+    botSay(esc(t("gtBotPlan")), "user");
+    botTypingThen(botAskLang, 300);
+  }
+  else if(act==="mode-go"){
+    botSay(esc(t("gtBotGo")), "user");
+    bot.answers.gt = {};
+    botTypingThen(function(){ botGtEnsureData(botAskGtGov); }, 300);
+  }
+  else if(act==="gt-place-go"){
+    var _pe = document.getElementById("bot-gt-place");
+    var _pid = _pe ? _pe.value : "";
+    if(!_pid) return;
+    bot.answers.gt.placeId = _pid;
+    var _pp = getPlace(_pid);
+    botSay(esc(_pp ? placeText(_pp,"name") : _pid), "user");
+    /* Item 5: the place is the LAST step, so show the answer directly —
+       botGtShowAnswer already has its own typing pause. (Routing through
+       botTypingThen here would double the delay and leave a stale
+       callback pending when the bot restarts.) */
+    botGtShowAnswer();
+  }
+  else if(act==="gt-gov-go"){
+    var _ge = document.getElementById("bot-gt-gov");
+    var _gid = _ge ? _ge.value : "";
+    if(!_gid) return;
+    bot.answers.gt.govId = _gid;
+    var _gg = gtGovById(_gid);
+    botSay(esc(_gg ? L({ar:_gg.nameAr, en:_gg.nameEn}) : _gid), "user");
+    botTypingThen(botAskGtTown, 300);
+  }
+  else if(act==="gt-skip-origin"){
+    botSay(esc(t("gtSkip")), "user");
+    bot.answers.gt.govId = "cairo";
+    var _cg = gtGovById("cairo");
+    bot.answers.gt.town = _cg ? gtCapitalTown(_cg) : null;
+    /* Item 5: the place comes AFTER the origin now, so a skip lands on
+       the place question (not the answer) unless a place is already set. */
+    if(bot.answers.gt.placeId) botGtShowAnswer();
+    else botTypingThen(botAskGtPlace, 300);
+  }
+  else if(act==="gt-town-go"){
+    var _te = document.getElementById("bot-gt-town");
+    var _tv = _te ? _te.value : "";
+    var _tw = null;
+    if(_tv==="capital"){ var _g2 = gtGovById(bot.answers.gt.govId); _tw = _g2 ? gtCapitalTown(_g2) : null; }
+    else if(_tv!=="" && bot.answers.gt._towns){ _tw = bot.answers.gt._towns[+_tv] || null; }
+    if(!_tw) return;
+    bot.answers.gt.town = _tw;
+    botSay(esc(lang==="ar" ? (_tw.nameAr||_tw.nameEn) : (_tw.nameEn||_tw.nameAr)), "user");
+    botTypingThen(botAskGtPlace, 300);
   }
   else if(act==="continue"){
     botSay(esc(botText("botContinue")), "user");
@@ -4429,6 +7667,37 @@ function botPanelClick(e){
     bot.answers.group = val;
     botSay(esc(botText("botGenerating")));
     botGenerate();
+  }
+  else if(act==="mode-food"){
+    botSay(esc(botText("mlBotFood")), "user");
+    /* Geolocation fix 2026-11-29: call botFoodStart SYNCHRONOUSLY in
+       the tap handler. The old botTypingThen(..., 300) delayed the
+       getCurrentPosition call by 300ms, so it no longer came from a
+       direct user tap and iOS Safari would not show the permission
+       prompt (or denied it). */
+    botFoodStart();
+  }
+  else if(act==="food-go"){ botFoodGo(); }
+  else if(act==="food-loc"){ botFoodUseLocation(); }
+  else if(act==="gt-loc"){ botGtUseLocation(); }
+  else if(act==="food-more"){
+    /* A2/A0: show the NEXT 3 restaurants for this place, without
+       repeats (botFoodListHTML excludes the shown set). Device mode
+       renders the next 3 near the device position instead. */
+    if(bot.foodOrigin === "device" && bot.deviceLoc) botFoodRenderDevice();
+    else {
+      var _fpid = bot.foodPlaceId || "";
+      if(_fpid) botFoodRender(_fpid);
+    }
+  }
+  else if(act==="food-retry"){
+    /* A2/A0: retry the failed load, replacing the error message. */
+    var _errEl = bot.foodErrorEl;
+    if(bot.foodOrigin === "device" && bot.deviceLoc){ bot.foodErrorEl = null; botFoodRenderDevice(_errEl); }
+    else {
+      var _rpid = bot.foodPlaceId || "";
+      if(_rpid){ bot.foodErrorEl = null; botFoodRender(_rpid, _errEl); }
+    }
   }
   else if(act==="add-plan"){ botAddToPlanner(); }
   else if(act==="restart"){ botStart(); }
@@ -4709,9 +7978,22 @@ function bootMain(){
      [FIX stage5d-1] the gate decision still lands via initFirebase()
      below and replaces the view with the gate screen when gated. */
   hideSplash();
-  renderInitial(); mountBot(); mountPlanFab();
+  /* [Update 2] sign-in gate BEFORE the first paint. The access gate
+     still wins: initFirebase() keeps running below, and its .then() shows
+     the access-gate screen when gated. */
+  if(authNeedsGate()){
+    renderAuthGateScreen();
+    initFirebase().then(function(){
+      if(gateState !== 'open'){ renderGateScreen(); }
+      else if(authNeedsGate()){ renderAuthGateScreen(); }
+      else { render(); mountBot(); mountPlanFab(); mountGetThereFab(); }
+    });
+    return;
+  }
+  renderInitial(); mountBot(); mountPlanFab(); mountGetThereFab();
+  authBooted = true;
   initFirebase().then(function(){
-    if(gateState === 'open'){ render(); mountBot(); mountPlanFab(); }
+    if(gateState === 'open'){ render(); mountBot(); mountPlanFab(); mountGetThereFab(); }
     else { renderGateScreen(); }
   });
   /* PWA: register the service worker (skipped offline / in jsdom). */
@@ -4760,15 +8042,19 @@ function boot(){
 }
 window.MG_gatePass = gateSubmitPasscode;
 window.MG_gateCode = gateSubmitCode;
+window.MG_authSubmit = authSubmit;
+window.MG_authGoogle = authGoogle;
+window.MG_authRegister = authRegister;
 window.MG_lockRetry = lockRetry; /* [FIX lock-gate] splash retry button */
 window.MG_t = k => t(k);
 return {
-  boot, setLang, showLangScreen, showNotifications, toggleFav, toggleTripSel: toggleTrip,
+  boot, setLang, showLangScreen, showNotifications, authSignOut: authSignOut, toggleFav, toggleTripSel: toggleTrip,
   openCat, searchHome, searchHomeKey, normAr, getSuggestions, setRate, submitRating, bookTicket, submitBookingRequest, setBookingTarget, savePlan, delPlan,
-  buildAutoTrip, saveBuilderTrip, builderPickGov, builderCompanionsChanged, builderTypeChanged,
-  todayGo, todaySet, todayGov, todayShow, todayBack, todayRestart, todayGenerate,
-  friendsGo, friendsSet, friendsGov, friendsToggleInterest, friendsShow, friendsBack, friendsRestart, friendsGenerate, friendsShare, friendsShareURL, friendsShareText, friendsFromQuery,
-  delTrip, saveTodayOuting, saveFriendsOuting, renameTrip, tripRemoveStop, tripMoveStop, tripAddStop, tripSetStart, tripAddDay, tripRemoveDay,
+  buildAutoTrip, saveBuilderTrip, builderPickGov, builderCompanionsChanged, builderTypeChanged, builderEditInputs, regeneratePlan, regenerateFromTrip,
+  todayGo, todaySet, todayGov, todayShow, todayBack, todayRestart, todayAgain, todayGenerate,
+  friendsGo, friendsSet, friendsGov, friendsToggleInterest, friendsShow, friendsBack, friendsRestart, friendsAgain, friendsGenerate, friendsShare, friendsShareURL, friendsShareText, friendsFromQuery,
+  delTrip, saveTodayOuting, saveFriendsOuting, renameTrip, tripRemoveStop, tripMoveStop, tripAddStop, tripSetStart, tripAddDay, tripRemoveDay, shareTrip, exportTrip, printTrip,
+  mealToggle, mealCuisine, setMealCuisine,
   tripRemoveStopUI, tripMoveStopUI, tripAddStopUI, tripAddDayUI, tripRemoveDayUI, tripSetStartUI, tripAddFilter,
   optimizeDay, subscribePlan, submitCheckout, checkoutMethodChanged, toggleAdVideo, botToggle, botStart, botAddToPlanner, planMenuGo,
   _bot: ()=>bot, _botConfig: botConfig, _botGenerate: botGeneratePlan, _botPacking: botPackingFor,
@@ -4777,8 +8063,52 @@ return {
   _setAds: (a)=>{ ads = a || []; },
   _trips: ()=>listTrips(), _sampleTrip: buildSampleTrip,
   _saveOuting: saveOuting, _tripFromOuting: tripFromOuting, _outingSavedId: outingSavedId, _findTrip: findTrip, _tripsKey: TRIPS_KEY,
+  _tripShareURL: tripShareURL, _encodeTripPayload: encodeTripPayload, _decodeTripPayload: decodeTripPayload,
+  _importSharedTrip: importSharedTrip, _renderSharedTrip: renderSharedTrip, _tripSharePayload: tripSharePayload,
+  _tripExportJSON: tripExportJSON, _importTripJSON: importTripJSON, _isValidTripPayload: isValidTripPayload,
+  _logEvent: logEvent, _analyticsCounts: analyticsCounts,
   /* Automatic trip builder seams (pure/sync except the map one). */
   _buildTrip: buildTrip, _tripFromBuilder: tripFromBuilder, _builderGovs: todayGovList,
+  _mealsForPlace: mealsForPlace, _mealRestaurants: mealRestaurants, _setMealCuisine: setMealCuisine,
+  _mealPickVaried: mealPickVaried, _mealPickVariedUsed: mealPickVariedUsed, _mealNameTier: mealNameTier, _mealRestKey: mealRestKey, _mealBrandKey: mealBrandKey, _mealKeysOf: mealKeysOf,
+  _mealDefaultsFor: mealDefaultsFor, _buildOutingMeals: buildOutingMeals, _buildBuilderMeals: buildBuilderMeals,
+  _dayMealsFor: dayMealsFor, _mealsEnsure: mealsEnsure, _mealsAfterLoad: mealsAfterLoad,
+  _mealsRefreshCurrent: mealsRefreshCurrent, _setMealsLoadTimeout: setMealsLoadTimeout, _refreshDayMeals: refreshDayMeals,
+  _outingMealsHTML: outingMealsHTML, _dayMealsHTML: dayMealsHTML, _mealCuisineOptionsHTML: mealCuisineOptionsHTML,
+  _attachTripMeals: attachTripMeals, _mealToggle: mealToggle, _mealCuisine: mealCuisine,
+  _botFoodPickForPlace: botFoodPickForPlace,
+  _builderHash: builderHash, _builderDataVersion: builderDataVersion,
+  _builderUserId: builderUserId, _builderNextCounter: builderNextCounter,
+  _builderHistoryKey: builderHistoryKey, _builderHistoryHas: builderHistoryHas,
+  _builderHistoryHasSet: builderHistoryHasSet,
+  _builderHistoryRecord: builderHistoryRecord, _builderLastShownRank: builderLastShownRank,
+  /* A0 shared variety module (one distribution for every generator). */
+  _varietyUserId: varietyUserId, _varietyHistoryKey: varietyHistoryKey,
+  _varietyHas: varietyHas, _varietyHasSet: varietyHasSet,
+  _varietyRecord: varietyRecord, _varietyRecordMeals: varietyRecordMeals,
+  _varietyLastShownRank: varietyLastShownRank,
+  _varietyRecentPlaces: varietyRecentPlaces, _varietyRecentMeals: varietyRecentMeals,
+  _varietyShownMeals: varietyShownMeals,
+  _varietyExcludeLastN: varietyExcludeLastN,
+  _varietyLeastRecentExclude: varietyLeastRecentExclude,
+  _varietyRng: varietyRng, _varietyWeightedPick: varietyWeightedPick,
+  _varietyNextCounter: varietyNextCounter, _varietyWidenCats: varietyWidenCats,
+  _varietyNoteHTML: varietyNoteHTML, _placeAdjacentChip: placeAdjacentChip,
+  _todayCurrentResult: todayCurrentResult, _friendsCurrentResult: friendsCurrentResult,
+  _todayOutingKey: todayOutingKey, _friendsOutingKey: friendsOutingKey,
+  _botPlanMeals: botPlanMeals, _botResultHTML: botResultHTML, _botGenerateUI: botGenerate,
+  _botFoodListHTML: botFoodListHTML, _botFoodRender: botFoodRender,
+  _botFoodRemaining: botFoodRemaining,
+  _botRequestLocation: botRequestLocation, _botLocInEgypt: botLocInEgypt,
+  _botLocFailText: botLocFailText, _botIsInAppBrowser: botIsInAppBrowser,
+  _gtNearestTown: gtNearestTown, _gtAnswerHTMLDevice: gtAnswerHTMLDevice,
+  _botFoodDeviceListHTML: botFoodDeviceListHTML,
+  _botFoodDeviceCandidates: botFoodDeviceCandidates,
+  _botFoodRenderDevice: botFoodRenderDevice, _setLocTimeout: setLocTimeout,
+  _botFoodStart: botFoodStart,
+  _builderFallbackExclude: builderFallbackExclude, _builderRotationExclude: builderRotationExclude,
+  _builderRecentPlaces: builderRecentPlaces, _builderState: builderState,
+  _builderClearState: builderClearState,
   _builderSave: saveBuilderTrip, _builderSavedId: builderSavedId,
   _builderMapStops: builderMapStops, _initBuilderMap: (stops)=>initTripMap(stops, "builder-map-shell"),
   _builderTypes: ()=>BUILDER_TYPES, _builderCompanions: ()=>BUILDER_COMPANIONS, _getService: getService,
@@ -4799,6 +8129,11 @@ return {
   _setHomepage: (hp)=>{ settings.homepage = hp; },
   _purchasablePlans: purchasablePlans, _paywallBlockHTML: paywallBlockHTML,
   _renderGateScreen: renderGateScreen, _gateScreenHTML: gateScreenHTML,
+  _renderAuthGateScreen: renderAuthGateScreen, _authGateScreenHTML: authGateScreenHTML,
+  _authNeedsGate: authNeedsGate, _authSubmit: authSubmit,
+  _authGoogle: authGoogle, _authRegister: authRegister, _authSignedIn: authSignedIn,
+  _authSignOut: authSignOut, _authUser: ()=>authUser,
+  _authBooted: ()=>authBooted,
   _setFdb: (db, mod)=>{ fdb = db; fmod = mod; },
   /* [FIX lock-gate] test seams: lock cache, splash, re-check, boot. */
   _loadFromFirestore: loadFromFirestore,
@@ -4813,6 +8148,9 @@ return {
   _setPubFeatures: (f)=>{ pubFeatures = f; }, _setPubHomePage: (p)=>{ pubHomePage = p; },
   _setPubNav: (n)=>{ pubNav = n; }, _pubNav: ()=>pubNav, _pubFeatures: ()=>pubFeatures, _pubHomePage: ()=>pubHomePage,
   _mountBot: mountBot, _adsHTML: adsHTML, _renderHome: renderHome, _renderPlace: renderPlace,
+  _mountGetThereFab: mountGetThereFab, _gtAnswerHTML: gtAnswerHTML, _getThereData: getThereData, _townsData: townsData,
+  _gtLoadCalls: function(){ return _gtLoadCount; }, _gtRender: renderGetThere, _gtNearestHub: gtNearestHub, _gtCapitalTown: gtCapitalTown,
+  _loadUpdate2Data: loadUpdate2Data, _getThereData: getThereData, _restaurantsData: restaurantsData, _townsData: townsData, _update2Loaded: update2Loaded,
   _mountPlanFab: mountPlanFab, _planMenuToggle: planMenuToggle, _planMenuClose: planMenuClose, _planMenuGo: planMenuGo, _planMenuItems: planMenuItems, _planFabSync: planFabSync,
   _applyPubNav: applyPubNav, _featureOffHTML: featureOffHTML
 };

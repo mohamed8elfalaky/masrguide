@@ -6661,15 +6661,12 @@ function renderGetThere(placeId){
   if(rs) rs.addEventListener("click", function(){ gtState = {govId:"", town:null, placeId:"", townQuery:"", placeQuery:""}; renderGetThere(); });
 }
 
-/* ---------- getting-there FAB (NEW button beside .bot-fab — never touches #bot-fab / mountBot() / .bot-fab CSS) ---------- */
-function mountGetThereFab(){
-  if(document.getElementById("gt-fab")) return;
-  var b = document.createElement("button");
-  b.id = "gt-fab"; b.className = "gt-fab"; b.type = "button";
-  b.innerHTML = "🗺️"; b.title = t("gtTitle"); b.setAttribute("aria-label", t("gtTitle"));
-  b.addEventListener("click", function(){ location.hash = "#/get-there"; });
-  document.body.appendChild(b);
-}
+/* ---------- getting-there FAB — REMOVED (UI update 3, 2026-12-02) ----------
+   The 🗺️ floating button beside .bot-fab is gone. mountGetThereFab() is
+   kept as a no-op so the existing call sites (and the MG export) keep
+   working. The getting-there page (#/get-there) and the 🗺️ buttons inside
+   each place / the places list are unchanged. ---------- */
+function mountGetThereFab(){ return; }
 
 /* ---------- bot: mode first, then the getting-there flow ---------- */
 function botAskMode(){
